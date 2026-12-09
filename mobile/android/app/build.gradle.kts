@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -36,7 +37,7 @@ val releaseKeystorePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePa
 val releaseKeyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
 val releaseKeyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
 val releaseKeystoreFile = releaseKeystorePath?.let { path ->
-    val candidate = file(path)
+    val candidate = File(path)
     if (candidate.isAbsolute) candidate else rootProject.file(path)
 }
 val releaseSigningReady = listOf(
