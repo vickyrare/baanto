@@ -254,9 +254,11 @@ class _BrowseScreenState extends State<BrowseScreen> {
             for (final mode in const [browseSortRelevance, browseSortNewest])
               RadioListTile<String>(
                 value: mode,
+                // ignore: deprecated_member_use
                 groupValue: sortMode,
                 secondary: Icon(browseSortIcon(mode)),
                 title: Text(browseSortLabel(mode)),
+                // ignore: deprecated_member_use
                 onChanged: (value) => Navigator.of(context).pop(value),
               ),
           ],

@@ -931,6 +931,7 @@ class VariantSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
+      // ignore: deprecated_member_use
       value: selectedVariantId.isEmpty ? null : selectedVariantId,
       decoration: const InputDecoration(
         labelText: 'Options',

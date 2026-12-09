@@ -270,6 +270,7 @@ class BrowseFilterPanel extends StatelessWidget {
         child: Column(
           children: [
             DropdownButtonFormField<String>(
+              // ignore: deprecated_member_use
               value: selectedCategory.isEmpty ? null : selectedCategory,
               decoration: const InputDecoration(
                 labelText: 'Category',
@@ -290,6 +291,7 @@ class BrowseFilterPanel extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              // ignore: deprecated_member_use
               value: selectedCondition.isEmpty ? null : selectedCondition,
               decoration: const InputDecoration(
                 labelText: 'Condition',

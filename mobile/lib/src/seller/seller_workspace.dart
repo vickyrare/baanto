@@ -1844,6 +1844,7 @@ class _SellerListingEditorState extends State<SellerListingEditor> {
                       ),
                     )
                     .toList(),
+                // ignore: deprecated_member_use
                 value: category,
                 decoration: const InputDecoration(
                   labelText: 'Category',
@@ -1882,6 +1883,7 @@ class _SellerListingEditorState extends State<SellerListingEditor> {
                       ),
                     )
                     .toList(),
+                // ignore: deprecated_member_use
                 value: productTypeItems.any((item) => item.value == productType)
                     ? productType
                     : productTypeItems.first.value,
@@ -1900,6 +1902,7 @@ class _SellerListingEditorState extends State<SellerListingEditor> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
+          // ignore: deprecated_member_use
           value: condition,
           decoration: const InputDecoration(
             labelText: 'Condition',
@@ -2017,6 +2020,7 @@ class _SellerListingEditorState extends State<SellerListingEditor> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
+          // ignore: deprecated_member_use
           value: status,
           decoration: const InputDecoration(
             labelText: 'Status',

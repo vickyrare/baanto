@@ -185,6 +185,7 @@ class CheckoutAddressSelector extends StatelessWidget {
               ),
             ] else ...[
               DropdownButtonFormField<String>(
+                // ignore: deprecated_member_use
                 value: selectedAddress?.id,
                 decoration: const InputDecoration(
                   labelText: 'Saved address',

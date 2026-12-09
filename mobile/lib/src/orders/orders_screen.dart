@@ -1123,6 +1123,7 @@ class _ReturnRequestDialogState extends State<ReturnRequestDialog> {
           Text('Seller: ${widget.segment.sellerName}'),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+            // ignore: deprecated_member_use
             value: reason,
             decoration: const InputDecoration(
               labelText: 'Reason',
