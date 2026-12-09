@@ -96,47 +96,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     return pageFuture!;
   }
 
-  Future<_BrowsePage> _loadBrowsePage() async {
-    final sort = switch (sortMode) {
-      browseSortNewest => 'newly-listed',
-      browseSortPriceLow => 'price-low',
-      browseSortPriceHigh => 'price-high',
-      _ => 'best-match',
-    };
-    final params = <String, String>{
-      'limit': '$mobileBrowsePageSize',
-      'sort': sort,
-      if (queryText.trim().isNotEmpty) 'q': queryText.trim(),
-      if (selectedCategory.isNotEmpty) 'category': selectedCategory,
-      if (selectedCondition.isNotEmpty) 'condition': selectedCondition,
-      if (pageCursors.length > currentPage && pageCursors[currentPage] != null)
-        'cursor': pageCursors[currentPage]!,
-    };
-    final path = Uri(path: '/api/browse', queryParameters: params).toString();
-    try {
-      final payload = await widget.api.publicGet(path);
-      final rows = payload['items'];
-      final listings = rows is List
-          ? rows
-                .whereType<Map>()
-                .map(
-                  (row) => Listing.fromMap(
-                    stringValue(row['id'], ''),
-                    Map<String, dynamic>.from(row),
-                  ),
-                )
-                .where((listing) => listing.id.isNotEmpty)
-                .toList()
-          : <Listing>[];
-      return _BrowsePage(
-        listings: listings,
-        nextCursor: stringValue(payload['nextCursor'], ''),
-        hasMore: payload['hasMore'] == true,
-      );
-    } catch (_) {
-      return _loadFirestoreBrowsePage();
-    }
-  }
+  Future<_BrowsePage> _loadBrowsePage() => _loadFirestoreBrowsePage();
 
   Future<_BrowsePage> _loadFirestoreBrowsePage() async {
     final snapshot = await FirebaseFirestore.instance
