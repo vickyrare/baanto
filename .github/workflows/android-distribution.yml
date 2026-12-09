@@ -80,6 +80,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.BAANTO_ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.BAANTO_ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.BAANTO_ANDROID_KEY_PASSWORD }}
+          GOOGLE_SERVER_CLIENT_ID: ${{ secrets.BAANTO_GOOGLE_SERVER_CLIENT_ID }}
           VERSION_NAME: ${{ inputs.version_name }}
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
@@ -108,7 +109,8 @@ jobs:
             --dart-define=FIREBASE_PROJECT_ID="${firebase_project_id}" \
             --dart-define=FIREBASE_STORAGE_BUCKET="${firebase_storage_bucket}" \
             --dart-define=FIREBASE_MESSAGING_SENDER_ID="${firebase_sender_id}" \
-            --dart-define=FIREBASE_APP_ID="${firebase_app_id}"
+            --dart-define=FIREBASE_APP_ID="${firebase_app_id}" \
+            --dart-define=GOOGLE_SERVER_CLIENT_ID="${GOOGLE_SERVER_CLIENT_ID}"
 
       - name: Publish short-lived APK artifact
         uses: actions/upload-artifact@v4
