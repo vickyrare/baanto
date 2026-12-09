@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "16881058219",
+    "project_id": "baanto-94acc",
+    "storage_bucket": "baanto-94acc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:16881058219:android:e0de3790b0676aeacb92ee",
+        "android_client_info": {
+          "package_name": "com.cistemcode.baanto"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPe-FfeSqFcqE5bMwkb7B-VlUt3qhxxLY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,65 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/.next-dev/
+/.next-build/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+firebase-debug.log
+firestore-debug.log
+
+# local env files
+.env*.local
+.env
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# local IDE files
+.idea/
+
+# Local secrets and seed assets
+gt7.avif
+
+# Firebase Admin/service-account credentials. Firebase client configuration
+# (for example firebase.json and Android google-services.json) is required at
+# build time and is intentionally tracked.
+*-firebase-adminsdk-*.json
+*firebase*service*account*.json
+*service*account*.json
+.firebase/
+
+# Android signing material and machine-local configuration
+mobile/android/key.properties
+mobile/android/local.properties
+mobile/android/app/*.jks
+mobile/android/app/*.keystore
+mobile/android/app/*.p12
+mobile/android/app/*.pfx
+
+# Generated metadata
+src/generated/

@@ -1,0 +1,6 @@
+# Copy to mobile/android/key.properties and fill with your real upload key values.
+# Keep key.properties and keystore files out of git.
+storeFile=/absolute/path/upload-keystore.jks
+storePassword=change-me
+keyAlias=upload
+keyPassword=change-me

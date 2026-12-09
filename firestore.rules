@@ -1,0 +1,241 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    function isSellerOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isSafeUserCreate(userId) {
+      return isSellerOwner(userId)
+        && !("isAdmin" in request.resource.data)
+        && !("accountStatus" in request.resource.data)
+        && !("restrictionReason" in request.resource.data)
+        && !("isSeller" in request.resource.data)
+        && !("sellerActivatedAt" in request.resource.data)
+        && !("sellerActivatedBy" in request.resource.data)
+        && !("sellerRoleUpdatedAt" in request.resource.data)
+        && !("sellerRoleUpdatedBy" in request.resource.data)
+        && !("sellerRoleUpdatedByLabel" in request.resource.data)
+        && !("restrictedAt" in request.resource.data)
+        && !("restrictedBy" in request.resource.data)
+        && !("restrictedByLabel" in request.resource.data)
+        && !("adminRoleUpdatedAt" in request.resource.data)
+        && !("adminRoleUpdatedBy" in request.resource.data)
+        && !("adminRoleUpdatedByLabel" in request.resource.data);
+    }
+
+    function isSafeUserUpdate(userId) {
+      return isSellerOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          "isAdmin",
+          "accountStatus",
+          "restrictionReason",
+          "isSeller",
+          "sellerActivatedAt",
+          "sellerActivatedBy",
+          "sellerRoleUpdatedAt",
+          "sellerRoleUpdatedBy",
+          "sellerRoleUpdatedByLabel",
+          "restrictedAt",
+          "restrictedBy",
+          "restrictedByLabel",
+          "adminRoleUpdatedAt",
+          "adminRoleUpdatedBy",
+          "adminRoleUpdatedByLabel"
+        ]);
+    }
+
+    function isCurrentUserSuspended() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && "accountStatus" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == "suspended";
+    }
+
+    function isCurrentUserRestricted() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && "accountStatus" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == "restricted";
+    }
+
+    function canUseMarketplace() {
+      return isSignedIn() && !isCurrentUserSuspended();
+    }
+
+    function canSell() {
+      return canUseMarketplace() && !isCurrentUserRestricted();
+    }
+
+    function listingHasRequiredFields(data) {
+      return data.title is string
+        && data.slug is string
+        && data.category is string
+        && data.condition is string
+        && data.description is string
+        && data.shipping is string
+        && (!("postageCost" in data) || (data.postageCost is number && data.postageCost >= 0))
+        && (!("location" in data) || data.location is string)
+        && data.sellerId is string
+        && data.sellerName is string
+        && data.sellerHandle is string
+        && (!("sellerLocation" in data) || data.sellerLocation is string)
+        && data.status in ["active", "draft", "sold"]
+        && data.moderationState in ["clear", "hidden", "appealed"]
+        && data.moderationNote is string
+        && data.moderationAppealNote is string
+        && data.price is number
+        && data.price > 0
+        && data.quantity is int
+        && data.quantity >= 0
+        && data.sellerRating is number
+        && data.itemSpecifics is list
+        && data.colors is list
+        && data.colors.size() == 2
+        && data.primaryImageUrl is string
+        && data.imageUrls is list
+        && (!("imageRotations" in data) || data.imageRotations is list)
+        && (!("variantOptions" in data) || data.variantOptions is list)
+        && (!("variants" in data) || data.variants is list);
+    }
+
+    function isConversationParticipant(data) {
+      return isSignedIn()
+        && (
+          data.buyerId == request.auth.uid
+          || data.sellerId == request.auth.uid
+        );
+    }
+
+    function hasConversationReadAccess(data) {
+      return isAdmin()
+        || (isSignedIn()
+        && data.participantIds is list
+        && request.auth.uid in data.participantIds);
+    }
+
+    function canReadOrderReview(data) {
+      return isSignedIn()
+        && (
+          data.reviewerId == request.auth.uid
+          || data.targetId == request.auth.uid
+          || get(/databases/$(database)/documents/sellerOrders/$(data.sellerOrderId)).data.buyerId == request.auth.uid
+          || get(/databases/$(database)/documents/sellerOrders/$(data.sellerOrderId)).data.sellerId == request.auth.uid
+        );
+    }
+
+    match /listings/{listingId} {
+      allow read: if resource.data.status == "active"
+        || (isSignedIn() && resource.data.sellerId == request.auth.uid)
+        || isAdmin();
+
+      // Listing mutations go through /api/listings. This keeps seller-role,
+      // ownership, and moderation-controlled fields out of client control.
+      allow create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if isSellerOwner(userId) || isAdmin();
+      allow create: if isSafeUserCreate(userId);
+      allow update: if isSafeUserUpdate(userId);
+      allow delete: if false;
+    }
+
+    match /savedListings/{savedId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /cartItems/{cartItemId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /coupons/{couponId} {
+      allow read: if resource.data.status == "active" || (isSignedIn() && resource.data.sellerId == request.auth.uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /sellerOrders/{sellerOrderId} {
+      allow read: if isSignedIn()
+        && (resource.data.sellerId == request.auth.uid || resource.data.buyerId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /returnRequests/{returnRequestId} {
+      allow read: if isSignedIn()
+        && (resource.data.sellerId == request.auth.uid || resource.data.buyerId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /orderCases/{caseId} {
+      allow read: if isSignedIn()
+        && (resource.data.sellerId == request.auth.uid || resource.data.buyerId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /orderReviews/{reviewId} {
+      allow get: if isAdmin()
+        || (isSignedIn()
+        && (
+          !exists(/databases/$(database)/documents/orderReviews/$(reviewId))
+          || canReadOrderReview(resource.data)
+        ));
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if hasConversationReadAccess(resource.data)
+        || isConversationParticipant(resource.data);
+      allow list: if hasConversationReadAccess(resource.data)
+        || isConversationParticipant(resource.data);
+      allow create, update, delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if hasConversationReadAccess(get(/databases/$(database)/documents/conversations/$(conversationId)).data);
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /listingReports/{reportId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /sellerApplications/{applicationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /messageModerationEvents/{eventId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /adminAuditLogs/{auditId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /adminSupportNotes/{noteId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

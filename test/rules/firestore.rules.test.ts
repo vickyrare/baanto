@@ -1,0 +1,336 @@
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment
+} from "@firebase/rules-unit-testing";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where
+} from "firebase/firestore";
+
+const projectId = "ecommerce-rules-test";
+
+let testEnv: RulesTestEnvironment;
+
+function authedDb(uid: string) {
+  return testEnv.authenticatedContext(uid).firestore();
+}
+
+function anonDb() {
+  return testEnv.unauthenticatedContext().firestore();
+}
+
+async function seedDoc(path: string, data: Record<string, unknown>) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), path), data);
+  });
+}
+
+function activeUser(overrides: Record<string, unknown> = {}) {
+  return {
+    displayName: "User",
+    email: "user@example.com",
+    accountStatus: "active",
+    isAdmin: false,
+    ...overrides
+  };
+}
+
+function listingData(overrides: Record<string, unknown> = {}) {
+  return {
+    title: "Gran Turismo 7",
+    slug: "gran-turismo-7",
+    platform: "PS5",
+    category: "Video Games",
+    condition: "Like new",
+    format: "Physical",
+    region: "PAL",
+    description: "Clean copy.",
+    shipping: "Dispatches within 2 business days",
+    sellerId: "seller-1",
+    sellerName: "Seller One",
+    sellerHandle: "seller-one",
+    sellerLocation: "Melbourne, VIC",
+    status: "active",
+    moderationState: "clear",
+    moderationNote: "",
+    moderationAppealNote: "",
+    price: 25.08,
+    quantity: 1,
+    sellerRating: 5,
+    itemSpecifics: ["Complete in box"],
+    colors: ["#111111", "#222222"],
+    primaryImageUrl: "",
+    imageUrls: [],
+    imageRotations: [],
+    ...overrides
+  };
+}
+
+describe("firestore.rules", () => {
+  beforeAll(async () => {
+    testEnv = await initializeTestEnvironment({
+      projectId,
+      firestore: {
+        rules: readFileSync("firestore.rules", "utf8")
+      }
+    });
+  });
+
+  beforeEach(async () => {
+    await testEnv.clearFirestore();
+  });
+
+  afterAll(async () => {
+    await testEnv.cleanup();
+  });
+
+  it("prevents users from creating themselves as admins", async () => {
+    await assertFails(
+      setDoc(doc(authedDb("user-1"), "users/user-1"), {
+        displayName: "Self Admin",
+        email: "self@example.com",
+        isAdmin: true
+      })
+    );
+
+    await assertSucceeds(
+      setDoc(doc(authedDb("user-1"), "users/user-1"), {
+        displayName: "Safe User",
+        email: "safe@example.com"
+      })
+    );
+  });
+
+  it("prevents users from updating admin or restriction fields", async () => {
+    await seedDoc("users/user-1", activeUser({ displayName: "Before" }));
+
+    await assertSucceeds(
+      updateDoc(doc(authedDb("user-1"), "users/user-1"), {
+        displayName: "After"
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(authedDb("user-1"), "users/user-1"), {
+        isAdmin: true
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(authedDb("user-1"), "users/user-1"), {
+        accountStatus: "suspended"
+      })
+    );
+  });
+
+  it("blocks direct client writes to server-owned buyer collections", async () => {
+    await seedDoc("users/buyer-1", activeUser());
+
+    await assertFails(
+      setDoc(doc(authedDb("buyer-1"), "cartItems/cart-1"), {
+        userId: "buyer-1",
+        listingId: "listing-1"
+      })
+    );
+
+    await assertFails(
+      setDoc(doc(authedDb("buyer-1"), "savedListings/saved-1"), {
+        userId: "buyer-1",
+        listingId: "listing-1"
+      })
+    );
+
+    await assertFails(
+      setDoc(doc(authedDb("buyer-1"), "orders/order-1"), {
+        userId: "buyer-1"
+      })
+    );
+  });
+
+  it("blocks direct client writes to conversations and messages", async () => {
+    await seedDoc("users/buyer-1", activeUser());
+    await seedDoc("users/seller-1", activeUser());
+    await seedDoc("conversations/convo-1", {
+      buyerId: "buyer-1",
+      sellerId: "seller-1",
+      participantIds: ["buyer-1", "seller-1"]
+    });
+
+    await assertFails(
+      setDoc(doc(authedDb("buyer-1"), "conversations/convo-2"), {
+        buyerId: "buyer-1",
+        sellerId: "seller-1",
+        participantIds: ["buyer-1", "seller-1"]
+      })
+    );
+
+    await assertFails(
+      setDoc(doc(authedDb("buyer-1"), "conversations/convo-1/messages/message-1"), {
+        senderId: "buyer-1",
+        body: "Hello"
+      })
+    );
+  });
+
+  it("allows participants to list their conversations by buyer or seller id", async () => {
+    await seedDoc("users/buyer-1", activeUser());
+    await seedDoc("users/seller-1", activeUser());
+    await seedDoc("users/outsider-1", activeUser());
+    await seedDoc("conversations/convo-1", {
+      buyerId: "buyer-1",
+      sellerId: "seller-1",
+      participantIds: ["buyer-1", "seller-1"]
+    });
+
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(authedDb("buyer-1"), "conversations"),
+          where("buyerId", "==", "buyer-1")
+        )
+      )
+    );
+
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(authedDb("seller-1"), "conversations"),
+          where("sellerId", "==", "seller-1")
+        )
+      )
+    );
+
+    await assertFails(
+      getDocs(
+        query(
+          collection(authedDb("outsider-1"), "conversations"),
+          where("buyerId", "==", "buyer-1")
+        )
+      )
+    );
+  });
+
+  it("blocks all direct listing creates", async () => {
+    await seedDoc("users/seller-1", activeUser());
+
+    await assertFails(
+      setDoc(doc(authedDb("seller-1"), "listings/listing-1"), listingData())
+    );
+  });
+
+  it("blocks direct listing creates with variants", async () => {
+    await seedDoc("users/seller-1", activeUser());
+
+    await assertFails(
+      setDoc(
+        doc(authedDb("seller-1"), "listings/listing-1"),
+        listingData({
+          category: "Fashion",
+          condition: "New",
+          price: 44.99,
+          quantity: 7,
+          variantOptions: [
+            { name: "Size", values: ["S", "M"] },
+            { name: "Color", values: ["Black", "White"] }
+          ],
+          variants: [
+            {
+              id: "size-s-color-black",
+              optionValues: { Size: "S", Color: "Black" },
+              price: 49.99,
+              quantity: 3,
+              status: "active"
+            },
+            {
+              id: "size-m-color-white",
+              optionValues: { Size: "M", Color: "White" },
+              price: 44.99,
+              quantity: 4,
+              status: "active"
+            }
+          ]
+        })
+      )
+    );
+  });
+
+  it("blocks restricted sellers from creating listings", async () => {
+    await seedDoc("users/seller-1", activeUser({ accountStatus: "restricted" }));
+
+    await assertFails(
+      setDoc(doc(authedDb("seller-1"), "listings/listing-1"), listingData())
+    );
+  });
+
+  it("blocks direct listing updates, including moderation fields", async () => {
+    await seedDoc("users/seller-1", activeUser());
+    await seedDoc("listings/listing-1", listingData());
+
+    await assertFails(
+      updateDoc(doc(authedDb("seller-1"), "listings/listing-1"), {
+        moderationState: "clear",
+        sellerRating: 100,
+        status: "active"
+      })
+    );
+  });
+
+  it("allows public reads for active listings but blocks draft listings from other users", async () => {
+    await seedDoc("users/seller-1", activeUser());
+    await seedDoc("listings/active-listing", listingData({ status: "active" }));
+    await seedDoc("listings/draft-listing", listingData({ status: "draft" }));
+
+    await assertSucceeds(getDoc(doc(anonDb(), "listings/active-listing")));
+    await assertFails(getDoc(doc(authedDb("buyer-1"), "listings/draft-listing")));
+    await assertSucceeds(getDoc(doc(authedDb("seller-1"), "listings/draft-listing")));
+  });
+
+  it("allows only admins to read moderation and audit collections", async () => {
+    await seedDoc("users/admin-1", activeUser({ isAdmin: true }));
+    await seedDoc("users/user-1", activeUser());
+    await seedDoc("messageModerationEvents/event-1", {
+      status: "blocked",
+      senderId: "buyer-1"
+    });
+    await seedDoc("adminAuditLogs/audit-1", {
+      action: "test"
+    });
+
+    await assertSucceeds(getDoc(doc(authedDb("admin-1"), "messageModerationEvents/event-1")));
+    await assertSucceeds(getDoc(doc(authedDb("admin-1"), "adminAuditLogs/audit-1")));
+    await assertFails(getDoc(doc(authedDb("user-1"), "messageModerationEvents/event-1")));
+    await assertFails(getDoc(doc(authedDb("user-1"), "adminAuditLogs/audit-1")));
+  });
+
+  it("allows only the buyer, seller, and admins to read return requests", async () => {
+    await seedDoc("users/admin-1", activeUser({ isAdmin: true }));
+    await seedDoc("returnRequests/return-1", {
+      buyerId: "buyer-1",
+      sellerId: "seller-1",
+      status: "requested"
+    });
+
+    await assertSucceeds(getDoc(doc(authedDb("buyer-1"), "returnRequests/return-1")));
+    await assertSucceeds(getDoc(doc(authedDb("seller-1"), "returnRequests/return-1")));
+    await assertSucceeds(getDoc(doc(authedDb("admin-1"), "returnRequests/return-1")));
+    await assertFails(getDoc(doc(authedDb("other-user"), "returnRequests/return-1")));
+  });
+
+  it("blocks direct deletes for listings", async () => {
+    await seedDoc("users/seller-1", activeUser());
+    await seedDoc("listings/listing-1", listingData());
+
+    await assertFails(deleteDoc(doc(authedDb("seller-1"), "listings/listing-1")));
+  });
+});

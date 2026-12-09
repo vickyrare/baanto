@@ -1,0 +1,40 @@
+{
+  "name": "ecommerce",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "predev": "node scripts/generate-commits.js",
+    "dev": "NEXT_DIST_DIR=.next-dev next dev",
+    "prebuild": "node scripts/generate-commits.js",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test test/e2e/public-smoke.spec.ts",
+    "test:e2e:auth": "firebase emulators:exec --project demo-ecommerce --only auth,firestore \"FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-ecommerce FIREBASE_ADMIN_PROJECT_ID=demo-ecommerce NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=demo-ecommerce.firebaseapp.com NEXT_PUBLIC_FIREBASE_API_KEY=demo-api-key NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-ecommerce.appspot.com NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789 NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789:web:demo playwright test test/e2e/auth-emulator.spec.ts\"",
+    "test:rules": "firebase emulators:exec --project demo-ecommerce --only firestore,storage \"vitest run --config vitest.rules.config.ts\"",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "firebase": "^11.0.0",
+    "firebase-admin": "^13.10.0",
+    "next": "^15.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "@playwright/test": "^1.60.0",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^15.0.0",
+    "firebase-tools": "^13.35.1",
+    "jsdom": "^29.1.1",
+    "typescript": "^5.0.0",
+    "vitest": "^4.1.8"
+  }
+}

@@ -1,0 +1,141 @@
+name: Android tester distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: Version name, for example 0.1.0
+        required: true
+        type: string
+      build_number:
+        description: Positive Android version code
+        required: true
+        type: string
+      distribute:
+        description: Send the signed APK to Firebase App Distribution
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baanto-android-distribution-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and distribute signed APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.8'
+
+      - name: Validate requested version
+        shell: bash
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          [[ "${VERSION_NAME}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version_name must be semantic version x.y.z." >&2; exit 1; }
+          [[ "${BUILD_NUMBER}" =~ ^[1-9][0-9]*$ ]] || { echo "build_number must be a positive integer." >&2; exit 1; }
+
+      - name: Restore Android upload keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.BAANTO_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          [[ -n "${ANDROID_KEYSTORE_BASE64}" ]] || { echo "BAANTO_ANDROID_KEYSTORE_BASE64 is required." >&2; exit 1; }
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > android/app/baanto-upload-keystore.jks
+
+      - name: Install dependencies and run checks
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build signed Android APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PATH: app/baanto-upload-keystore.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.BAANTO_ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.BAANTO_ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.BAANTO_ANDROID_KEY_PASSWORD }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          [[ -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]] || { echo "Android signing secrets are required." >&2; exit 1; }
+
+          firebase_file=android/app/google-services.json
+          package_name=com.cistemcode.baanto
+          client_filter='.client[] | select(.client_info.android_client_info.package_name == $packageName)'
+          firebase_api_key="$(jq -r --arg packageName "${package_name}" "${client_filter} | .api_key[0].current_key" "${firebase_file}")"
+          firebase_app_id="$(jq -r --arg packageName "${package_name}" "${client_filter} | .client_info.mobilesdk_app_id" "${firebase_file}")"
+          firebase_project_id="$(jq -r '.project_info.project_id' "${firebase_file}")"
+          firebase_sender_id="$(jq -r '.project_info.project_number' "${firebase_file}")"
+          firebase_storage_bucket="$(jq -r '.project_info.storage_bucket' "${firebase_file}")"
+          [[ -n "${firebase_api_key}" && "${firebase_api_key}" != "null" ]] || { echo "Firebase API key is missing for ${package_name}." >&2; exit 1; }
+          [[ -n "${firebase_app_id}" && "${firebase_app_id}" != "null" ]] || { echo "Firebase app ID is missing for ${package_name}." >&2; exit 1; }
+
+          flutter build apk --release \
+            --build-name="${VERSION_NAME}" \
+            --build-number="${BUILD_NUMBER}" \
+            --dart-define=APP_NAME=Baanto \
+            --dart-define=APP_URL=https://baanto.pk \
+            --dart-define=PRIVACY_POLICY_URL=https://baanto.pk/privacy \
+            --dart-define=FIREBASE_API_KEY="${firebase_api_key}" \
+            --dart-define=FIREBASE_AUTH_DOMAIN="${firebase_project_id}.firebaseapp.com" \
+            --dart-define=FIREBASE_PROJECT_ID="${firebase_project_id}" \
+            --dart-define=FIREBASE_STORAGE_BUCKET="${firebase_storage_bucket}" \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID="${firebase_sender_id}" \
+            --dart-define=FIREBASE_APP_ID="${firebase_app_id}"
+
+      - name: Publish short-lived APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: baanto-${{ inputs.version_name }}-${{ inputs.build_number }}-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Distribute APK through Firebase App Distribution
+        if: ${{ inputs.distribute }}
+        shell: bash
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS_JSON: ${{ secrets.BAANTO_FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_APP_DISTRIBUTION_GROUPS: ${{ secrets.BAANTO_FIREBASE_APP_DISTRIBUTION_GROUPS }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          [[ -n "${GOOGLE_APPLICATION_CREDENTIALS_JSON}" ]] || { echo "BAANTO_FIREBASE_SERVICE_ACCOUNT is required when distribute is enabled." >&2; exit 1; }
+          [[ -n "${FIREBASE_APP_DISTRIBUTION_GROUPS}" ]] || { echo "BAANTO_FIREBASE_APP_DISTRIBUTION_GROUPS is required when distribute is enabled." >&2; exit 1; }
+          credentials_file="${RUNNER_TEMP}/baanto-firebase-service-account.json"
+          printf '%s' "${GOOGLE_APPLICATION_CREDENTIALS_JSON}" > "${credentials_file}"
+          export GOOGLE_APPLICATION_CREDENTIALS="${credentials_file}"
+          npx firebase-tools@latest appdistribution:distribute \
+            build/app/outputs/flutter-apk/app-release.apk \
+            --app 1:16881058219:android:e0de3790b0676aeacb92ee \
+            --project baanto-94acc \
+            --groups "${FIREBASE_APP_DISTRIBUTION_GROUPS}" \
+            --release-notes "Baanto ${VERSION_NAME} (${BUILD_NUMBER})"
