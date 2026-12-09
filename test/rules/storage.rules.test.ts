@@ -35,6 +35,13 @@ async function seedFirestoreDoc(path: string, data: Record<string, unknown>) {
   });
 }
 
+async function seedActiveSeller(userId: string) {
+  await seedFirestoreDoc(`users/${userId}`, {
+    isSeller: true,
+    accountStatus: "active",
+  });
+}
+
 describe("storage.rules", () => {
   beforeAll(async () => {
     testEnv = await initializeTestEnvironment({
@@ -70,6 +77,7 @@ describe("storage.rules", () => {
   });
 
   it("allows only the owner to write listing images", async () => {
+    await seedActiveSeller("seller-1");
     await assertSucceeds(
       authedStorage("seller-1")
         .ref("listing-images/seller-1/game.png")
@@ -85,6 +93,22 @@ describe("storage.rules", () => {
     await assertFails(
       anonStorage()
         .ref("listing-images/seller-1/game.png")
+        .putString("image", "raw", { contentType: "image/png" }),
+    );
+  });
+
+  it("blocks listing-image uploads from buyers and restricted sellers", async () => {
+    await seedFirestoreDoc("users/buyer-1", { isSeller: false, accountStatus: "active" });
+    await seedFirestoreDoc("users/restricted-seller", { isSeller: true, accountStatus: "restricted" });
+
+    await assertFails(
+      authedStorage("buyer-1")
+        .ref("listing-images/buyer-1/item.png")
+        .putString("image", "raw", { contentType: "image/png" }),
+    );
+    await assertFails(
+      authedStorage("restricted-seller")
+        .ref("listing-images/restricted-seller/item.png")
         .putString("image", "raw", { contentType: "image/png" }),
     );
   });
@@ -170,6 +194,7 @@ describe("storage.rules", () => {
   });
 
   it("rejects non-image uploads on image paths", async () => {
+    await seedActiveSeller("seller-1");
     await seedFirestoreDoc("conversations/convo-1", {
       buyerId: "buyer-1",
       sellerId: "seller-1",
@@ -200,6 +225,7 @@ describe("storage.rules", () => {
   });
 
   it("rejects oversized image uploads", async () => {
+    await seedActiveSeller("seller-1");
     const avatarPayload = "x".repeat(5 * 1024 * 1024 + 1);
     const listingPayload = "x".repeat(8 * 1024 * 1024 + 1);
 
@@ -220,6 +246,7 @@ describe("storage.rules", () => {
   });
 
   it("rejects nested image upload paths", async () => {
+    await seedActiveSeller("seller-1");
     await seedFirestoreDoc("conversations/convo-1", {
       buyerId: "buyer-1",
       sellerId: "seller-1",

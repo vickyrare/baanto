@@ -136,6 +136,7 @@ service cloud.firestore {
 
     match /listings/{listingId} {
       allow read: if resource.data.status == "active"
+        && resource.data.moderationState == "clear"
         || (isSignedIn() && resource.data.sellerId == request.auth.uid)
         || isAdmin();
 

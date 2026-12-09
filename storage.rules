@@ -10,6 +10,13 @@ service firebase.storage {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isActiveSeller(userId) {
+      return isSellerOwner(userId)
+        && firestore.exists(/databases/(default)/documents/users/$(userId))
+        && firestore.get(/databases/(default)/documents/users/$(userId)).data.isSeller == true
+        && firestore.get(/databases/(default)/documents/users/$(userId)).data.accountStatus == "active";
+    }
+
     function isAdmin() {
       return isSignedIn()
         && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
@@ -35,8 +42,8 @@ service firebase.storage {
 
     match /listing-images/{userId}/{fileName} {
       allow read: if true;
-      allow create, update: if isSellerOwner(userId) && isImageUnder(8 * 1024 * 1024);
-      allow delete: if isSellerOwner(userId);
+      allow create, update: if isActiveSeller(userId) && isImageUnder(8 * 1024 * 1024);
+      allow delete: if isActiveSeller(userId);
     }
 
     match /user-avatars/{userId}/{fileName} {

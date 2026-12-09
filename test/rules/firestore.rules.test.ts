@@ -296,6 +296,17 @@ describe("firestore.rules", () => {
     await assertSucceeds(getDoc(doc(authedDb("seller-1"), "listings/draft-listing")));
   });
 
+  it("blocks public reads of an active listing hidden by moderation", async () => {
+    await seedDoc("users/seller-1", activeUser());
+    await seedDoc(
+      "listings/hidden-listing",
+      listingData({ status: "active", moderationState: "hidden" }),
+    );
+
+    await assertFails(getDoc(doc(anonDb(), "listings/hidden-listing")));
+    await assertSucceeds(getDoc(doc(authedDb("seller-1"), "listings/hidden-listing")));
+  });
+
   it("allows only admins to read moderation and audit collections", async () => {
     await seedDoc("users/admin-1", activeUser({ isAdmin: true }));
     await seedDoc("users/user-1", activeUser());
