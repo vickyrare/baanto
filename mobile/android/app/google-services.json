@@ -12,7 +12,20 @@
           "package_name": "com.cistemcode.baanto"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "16881058219-22k181l0k9kdj9bi7j6r1ov2mbcfi9b4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cistemcode.baanto",
+            "certificate_hash": "9c65ba975f07d64f413e44ce439da5eba901d5a2"
+          }
+        },
+        {
+          "client_id": "16881058219-03p8b4oqn4v49ggsvciv877f4vpa5gc0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDPe-FfeSqFcqE5bMwkb7B-VlUt3qhxxLY"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "16881058219-03p8b4oqn4v49ggsvciv877f4vpa5gc0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
