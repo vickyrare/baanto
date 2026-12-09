@@ -232,7 +232,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   String _roleLabel({required bool isAdmin, required bool isSeller}) {
-    return [if (isAdmin) 'Admin', if (isSeller) 'Seller', 'Buyer'].join(' · ');
+    return isAdmin ? 'Admin · Member' : 'Member';
   }
 
   @override

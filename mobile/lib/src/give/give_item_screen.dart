@@ -80,7 +80,7 @@ class GiveItemScreen extends StatelessWidget {
             isSignedIn ? Icons.add_circle_outline : Icons.person_outline,
           ),
           label: Text(
-            isSignedIn ? 'Continue to give an item' : 'Sign in to give an item',
+            isSignedIn ? 'Post a free item' : 'Sign in to post a free item',
           ),
         ),
         const SizedBox(height: 12),
