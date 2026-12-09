@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
 class GiveItemScreen extends StatelessWidget {
-  const GiveItemScreen({required this.onContinue, super.key});
+  const GiveItemScreen({
+    required this.isSignedIn,
+    required this.onContinue,
+    super.key,
+  });
 
+  final bool isSignedIn;
   final VoidCallback onContinue;
 
   @override
@@ -71,8 +76,12 @@ class GiveItemScreen extends StatelessWidget {
         const SizedBox(height: 24),
         FilledButton.icon(
           onPressed: onContinue,
-          icon: const Icon(Icons.person_outline),
-          label: const Text('Sign in to give an item'),
+          icon: Icon(
+            isSignedIn ? Icons.add_circle_outline : Icons.person_outline,
+          ),
+          label: Text(
+            isSignedIn ? 'Continue to give an item' : 'Sign in to give an item',
+          ),
         ),
         const SizedBox(height: 12),
         Text(

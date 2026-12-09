@@ -748,6 +748,7 @@ class _BuyerShellState extends State<BuyerShell> {
             final screens = [
               BrowseScreen(api: api),
               GiveItemScreen(
+                isSignedIn: user != null,
                 onContinue: () => openTabOrProfile(profileTabIndex),
               ),
               if (user != null) SavedScreen(api: api),
