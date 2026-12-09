@@ -144,75 +144,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _saveAddress(
-    User user,
-    AddressBook addressBook,
-    UserAddress address,
-  ) async {
-    await saveUserAddress(
-      user: user,
-      addressBook: addressBook,
-      address: address,
-    );
-    if (mounted) showSnack(context, 'Address saved.');
-  }
-
-  Future<void> _deleteAddress(
-    User user,
-    AddressBook addressBook,
-    UserAddress address,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete address?'),
-        content: Text(
-          'Remove ${address.displayLabel} from your saved addresses?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    await EcommerceApiClient().post(
-      '/api/mobile/profile',
-      user: user,
-      body: {'action': 'delete_address', 'addressId': address.id},
-    );
-    if (mounted) showSnack(context, 'Address deleted.');
-  }
-
-  Future<void> _setPrimaryAddress(User user, UserAddress address) async {
-    await EcommerceApiClient().post(
-      '/api/mobile/profile',
-      user: user,
-      body: {'action': 'set_primary_address', 'addressId': address.id},
-    );
-    if (mounted) showSnack(context, '${address.displayLabel} set as primary.');
-  }
-
-  Future<void> _openAddressEditor(
-    User user,
-    AddressBook addressBook, {
-    UserAddress? address,
-  }) async {
-    final nextAddress = await showDialog<UserAddress>(
-      context: context,
-      builder: (context) => AddressEditorDialog(address: address),
-    );
-    if (nextAddress == null) return;
-    await _saveAddress(user, addressBook, nextAddress);
-  }
-
   Future<void> _openPrivacyPolicy() async {
     final uri = Uri.tryParse(AppConfig.privacyPolicyUrl);
     if (uri == null || uri.scheme.isEmpty || uri.host.isEmpty) {
@@ -229,10 +160,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await unregisterCurrentNotificationToken();
     await GoogleSignIn.instance.signOut();
     await FirebaseAuth.instance.signOut();
-  }
-
-  String _roleLabel({required bool isAdmin, required bool isSeller}) {
-    return isAdmin ? 'Admin · Member' : 'Member';
   }
 
   @override
@@ -253,7 +180,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 profileSnapshot.data?.data() ?? const <String, dynamic>{};
             final displayName = stringValue(
               profile['displayName'],
-              user.displayName ?? user.email?.split('@').first ?? 'Buyer',
+              user.displayName ?? user.email?.split('@').first ?? 'Member',
             );
             final email = stringValue(profile['email'], user.email ?? '');
             final handle = stringValue(profile['handle'], '');
@@ -269,10 +196,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               profile['accountStatus'],
               'active',
             );
-            final isSeller = profile['isSeller'] == true;
-            final isAdmin = profile['isAdmin'] == true;
-            final addressBook = parseAddressBook(profile);
-            final addresses = addressBook.addresses;
 
             return ListView(
               padding: const EdgeInsets.all(16),
@@ -281,9 +204,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   displayName: displayName,
                   email: email,
                   photoUrl: photoUrl,
-                  roleLabel: _roleLabel(isAdmin: isAdmin, isSeller: isSeller),
                   location: location,
-                  addressCount: addresses.length,
                   uploadingAvatar: uploadingAvatar,
                   onUpdatePhoto: () => _updateProfileImage(user, photoUrl),
                 ),
@@ -339,29 +260,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           label: 'Status',
                           value: orderStatusLabel(accountStatus),
                         ),
-                        ProfileDetailRow(
-                          icon: Icons.badge_outlined,
-                          label: 'Role',
-                          value: _roleLabel(
-                            isAdmin: isAdmin,
-                            isSeller: isSeller,
-                          ),
-                        ),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                AddressManagementCard(
-                  addressBook: addressBook,
-                  onAdd: () => _openAddressEditor(user, addressBook),
-                  onEdit: (address) =>
-                      _openAddressEditor(user, addressBook, address: address),
-                  onDelete: (address) =>
-                      _deleteAddress(user, addressBook, address),
-                  onSetPrimary: (address) => _setPrimaryAddress(user, address),
-                ),
-                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _openPrivacyPolicy,
                   icon: const Icon(Icons.privacy_tip_outlined),
@@ -519,9 +421,7 @@ class ProfileHeaderCard extends StatelessWidget {
     required this.displayName,
     required this.email,
     required this.photoUrl,
-    required this.roleLabel,
     required this.location,
-    required this.addressCount,
     required this.uploadingAvatar,
     required this.onUpdatePhoto,
     super.key,
@@ -530,9 +430,7 @@ class ProfileHeaderCard extends StatelessWidget {
   final String displayName;
   final String email;
   final String photoUrl;
-  final String roleLabel;
   final String location;
-  final int addressCount;
   final bool uploadingAvatar;
   final VoidCallback onUpdatePhoto;
 
@@ -577,15 +475,9 @@ class ProfileHeaderCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                ProfileInfoChip(icon: Icons.badge_outlined, label: roleLabel),
                 ProfileInfoChip(
                   icon: Icons.location_on_outlined,
                   label: location,
-                ),
-                ProfileInfoChip(
-                  icon: Icons.local_shipping_outlined,
-                  label:
-                      '$addressCount ${addressCount == 1 ? 'address' : 'addresses'}',
                 ),
               ],
             ),
