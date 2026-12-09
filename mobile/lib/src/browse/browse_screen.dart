@@ -113,25 +113,56 @@ class _BrowseScreenState extends State<BrowseScreen> {
         'cursor': pageCursors[currentPage]!,
     };
     final path = Uri(path: '/api/browse', queryParameters: params).toString();
-    final payload = await widget.api.publicGet(path);
-    final rows = payload['items'];
-    final listings = rows is List
-        ? rows
-              .whereType<Map>()
-              .map(
-                (row) => Listing.fromMap(
-                  stringValue(row['id'], ''),
-                  Map<String, dynamic>.from(row),
-                ),
-              )
-              .where((listing) => listing.id.isNotEmpty)
-              .toList()
-        : <Listing>[];
-    return _BrowsePage(
-      listings: listings,
-      nextCursor: stringValue(payload['nextCursor'], ''),
-      hasMore: payload['hasMore'] == true,
+    try {
+      final payload = await widget.api.publicGet(path);
+      final rows = payload['items'];
+      final listings = rows is List
+          ? rows
+                .whereType<Map>()
+                .map(
+                  (row) => Listing.fromMap(
+                    stringValue(row['id'], ''),
+                    Map<String, dynamic>.from(row),
+                  ),
+                )
+                .where((listing) => listing.id.isNotEmpty)
+                .toList()
+          : <Listing>[];
+      return _BrowsePage(
+        listings: listings,
+        nextCursor: stringValue(payload['nextCursor'], ''),
+        hasMore: payload['hasMore'] == true,
+      );
+    } catch (_) {
+      return _loadFirestoreBrowsePage();
+    }
+  }
+
+  Future<_BrowsePage> _loadFirestoreBrowsePage() async {
+    final snapshot = await FirebaseFirestore.instance
+        .collection('listings')
+        .where('status', isEqualTo: 'active')
+        .where('moderationState', isEqualTo: 'clear')
+        .limit(100)
+        .get();
+    final listings = sortBrowseListings(
+      snapshot.docs
+          .map(Listing.fromDoc)
+          .where(
+            (listing) => matchesBrowseFilters(
+              listing,
+              queryText: queryText,
+              category: selectedCategory,
+              condition: selectedCondition,
+              priceBand: '',
+              freePostageOnly: false,
+            ),
+          )
+          .take(mobileBrowsePageSize),
+      queryText: queryText,
+      sortMode: sortMode,
     );
+    return _BrowsePage(listings: listings, nextCursor: '', hasMore: false);
   }
 
   Future<void> _loadRecentSearches() async {
