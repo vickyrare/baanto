@@ -77,6 +77,75 @@ service cloud.firestore {
       return canUseMarketplace() && !isCurrentUserRestricted();
     }
 
+    function isAvailableFreeListing(listingId) {
+      return exists(/databases/$(database)/documents/listings/$(listingId))
+        && get(/databases/$(database)/documents/listings/$(listingId)).data.sellerId != request.auth.uid
+        && get(/databases/$(database)/documents/listings/$(listingId)).data.price == 0
+        && get(/databases/$(database)/documents/listings/$(listingId)).data.status == "active"
+        && get(/databases/$(database)/documents/listings/$(listingId)).data.moderationState == "clear";
+    }
+
+    function hasLinkedPendingRequest(userId, state) {
+      return state.lastRequestId is string
+        && existsAfter(/databases/$(database)/documents/takeRequests/$(state.lastRequestId))
+        && getAfter(/databases/$(database)/documents/takeRequests/$(state.lastRequestId)).data.requesterId == userId
+        && getAfter(/databases/$(database)/documents/takeRequests/$(state.lastRequestId)).data.status == "pending"
+        && getAfter(/databases/$(database)/documents/takeRequests/$(state.lastRequestId)).data.createdAt == request.time;
+    }
+
+    function hasLinkedTakeQuota(userId, requestId) {
+      return existsAfter(/databases/$(database)/documents/takeLimits/$(userId))
+        && getAfter(/databases/$(database)/documents/takeLimits/$(userId)).data.lastRequestId == requestId
+        && getAfter(/databases/$(database)/documents/takeLimits/$(userId)).data.updatedAt == request.time;
+    }
+
+    function isValidNewTakeLimit(userId) {
+      return request.resource.data.keys().hasOnly([
+          "requestCount", "windowStartedAt", "nextEligibleAt", "lastRequestId", "updatedAt"
+        ])
+        && request.resource.data.requestCount == 1
+        && request.resource.data.windowStartedAt == request.time
+        && request.resource.data.nextEligibleAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && hasLinkedPendingRequest(userId, request.resource.data);
+    }
+
+    function isValidTakeLimitRequestUpdate(userId) {
+      let rollingWindow = request.time - resource.data.windowStartedAt < duration.value(7, "d");
+      return hasLinkedPendingRequest(userId, request.resource.data)
+        && request.resource.data.nextEligibleAt == resource.data.nextEligibleAt
+        && request.resource.data.updatedAt == request.time
+        && (
+          (rollingWindow
+            && request.resource.data.windowStartedAt == resource.data.windowStartedAt
+            && request.resource.data.requestCount == resource.data.requestCount + 1
+            && request.resource.data.requestCount <= 10)
+          || (!rollingWindow
+            && request.resource.data.windowStartedAt == request.time
+            && request.resource.data.requestCount == 1)
+        );
+    }
+
+    function isValidCollectionCooldown(userId) {
+      return request.resource.data.requestCount == resource.data.requestCount
+        && request.resource.data.windowStartedAt == resource.data.windowStartedAt
+        && request.resource.data.lastRequestId == resource.data.lastRequestId
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastCollectedRequestId is string
+        && existsAfter(/databases/$(database)/documents/takeRequests/$(request.resource.data.lastCollectedRequestId))
+        && getAfter(/databases/$(database)/documents/takeRequests/$(request.resource.data.lastCollectedRequestId)).data.requesterId == userId
+        && getAfter(/databases/$(database)/documents/takeRequests/$(request.resource.data.lastCollectedRequestId)).data.giverId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/takeRequests/$(request.resource.data.lastCollectedRequestId)).data.status == "collected"
+        && getAfter(/databases/$(database)/documents/takeRequests/$(request.resource.data.lastCollectedRequestId)).data.collectedAt == request.time
+        && request.resource.data.nextEligibleAt >= request.time + duration.value(7, "d")
+        && request.resource.data.nextEligibleAt <= request.time + duration.value(7, "d") + duration.value(5, "m");
+    }
+
+    function hasLinkedCollectionCooldown(requestId, requesterId) {
+      return existsAfter(/databases/$(database)/documents/takeLimits/$(requesterId))
+        && getAfter(/databases/$(database)/documents/takeLimits/$(requesterId)).data.lastCollectedRequestId == requestId;
+    }
+
     function listingHasRequiredFields(data) {
       return data.title is string
         && data.slug is string
@@ -146,6 +215,54 @@ service cloud.firestore {
         && request.resource.data.status == "active"
         && request.resource.data.moderationState == "clear";
       allow update, delete: if false;
+    }
+
+    match /takeRequests/{requestId} {
+      allow read: if isSignedIn()
+        && (resource.data.requesterId == request.auth.uid
+          || resource.data.giverId == request.auth.uid
+          || isAdmin());
+      allow create: if canSell()
+        && requestId == request.resource.data.listingId + "_" + request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          "listingId", "listingTitle", "giverId", "requesterId", "requesterName", "status", "createdAt"
+        ])
+        && request.resource.data.listingId is string
+        && request.resource.data.listingTitle is string
+        && request.resource.data.requesterName is string
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.giverId is string
+        && request.resource.data.giverId == get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data.sellerId
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdAt == request.time
+        && isAvailableFreeListing(request.resource.data.listingId)
+        && hasLinkedTakeQuota(request.auth.uid, requestId);
+      allow update: if isSignedIn()
+        && resource.data.giverId == request.auth.uid
+        && (
+          (resource.data.status == "pending"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "acceptedAt"])
+            && request.resource.data.status == "accepted"
+            && request.resource.data.acceptedAt == request.time)
+          || (resource.data.status == "pending"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "declinedAt"])
+            && request.resource.data.status == "declined"
+            && request.resource.data.declinedAt == request.time)
+          || (resource.data.status == "accepted"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "collectedAt"])
+            && request.resource.data.status == "collected"
+            && request.resource.data.collectedAt == request.time
+            && hasLinkedCollectionCooldown(requestId, resource.data.requesterId))
+        );
+      allow delete: if false;
+    }
+
+    match /takeLimits/{userId} {
+      allow read: if isSellerOwner(userId) || isAdmin();
+      allow create: if isSellerOwner(userId) && isValidNewTakeLimit(userId);
+      allow update: if (isSellerOwner(userId) && isValidTakeLimitRequestUpdate(userId))
+        || (isSignedIn() && isValidCollectionCooldown(userId));
+      allow delete: if false;
     }
 
     match /users/{userId} {

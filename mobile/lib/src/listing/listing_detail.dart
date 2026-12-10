@@ -6,6 +6,7 @@ import '../api/ecommerce_api_client.dart';
 import '../app_config.dart';
 import '../auth/profile_helpers.dart';
 import '../models/mobile_models.dart';
+import '../take/take_requests.dart';
 import '../widgets/common_widgets.dart';
 
 Future<void> _requireUserAction(
@@ -168,13 +169,9 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     });
   }
 
-  Future<void> _addToCart(BuildContext context) async {
+  Future<void> _requestItem(BuildContext context) async {
     if (listing.sellerId == FirebaseAuth.instance.currentUser?.uid) {
       showSnack(context, 'This is your listing.');
-      return;
-    }
-    if (listing.variants.isNotEmpty && selectedVariantId.isEmpty) {
-      showSnack(context, 'Choose an option before adding this item.');
       return;
     }
     final selection = currentSelection;
@@ -183,16 +180,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
       return;
     }
     await _requireUserAction(context, (user) async {
-      await widget.api.post(
-        '/api/cart',
-        user: user,
-        body: {
-          'action': 'add',
-          'listingId': listing.id,
-          if (selectedVariantId.isNotEmpty) 'variantId': selectedVariantId,
-        },
-      );
-      if (context.mounted) showSnack(context, 'Added to cart.');
+      await requestFreeItem(user: user, listing: listing);
+      if (context.mounted) showSnack(context, 'Request sent to the giver.');
     });
   }
 
@@ -378,18 +367,18 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                     child: FilledButton.icon(
                       onPressed: isOwnListing || selection.quantity <= 0
                           ? null
-                          : () => _addToCart(context),
+                          : () => _requestItem(context),
                       icon: Icon(
                         isOwnListing
                             ? Icons.storefront_outlined
-                            : Icons.add_shopping_cart_outlined,
+                            : Icons.volunteer_activism_outlined,
                       ),
                       label: Text(
                         isOwnListing
                             ? 'Your listing'
                             : selection.quantity <= 0
-                            ? 'Out of stock'
-                            : 'Add to cart',
+                            ? 'Unavailable'
+                            : 'Request this item',
                       ),
                     ),
                   ),

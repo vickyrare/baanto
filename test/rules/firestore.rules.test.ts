@@ -13,8 +13,10 @@ import {
   getDoc,
   getDocs,
   query,
+  serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   where
 } from "firebase/firestore";
 
@@ -156,6 +158,56 @@ describe("firestore.rules", () => {
         userId: "buyer-1"
       })
     );
+  });
+
+  it("requires each take request to atomically consume a protected weekly quota", async () => {
+    await seedDoc("users/giver-1", activeUser());
+    await seedDoc("users/taker-1", activeUser());
+    await seedDoc(
+      "listings/free-listing",
+      listingData({
+        sellerId: "giver-1",
+        sellerName: "Giver One",
+        price: 0,
+        status: "active",
+        moderationState: "clear"
+      })
+    );
+
+    const requesterDb = authedDb("taker-1");
+    const requestRef = doc(requesterDb, "takeRequests/free-listing_taker-1");
+    const quotaRef = doc(requesterDb, "takeLimits/taker-1");
+
+    await assertFails(
+      setDoc(requestRef, {
+        listingId: "free-listing",
+        listingTitle: "Free item",
+        giverId: "giver-1",
+        requesterId: "taker-1",
+        requesterName: "Taker One",
+        status: "pending",
+        createdAt: serverTimestamp()
+      })
+    );
+
+    const batch = writeBatch(requesterDb);
+    batch.set(requestRef, {
+      listingId: "free-listing",
+      listingTitle: "Free item",
+      giverId: "giver-1",
+      requesterId: "taker-1",
+      requesterName: "Taker One",
+      status: "pending",
+      createdAt: serverTimestamp()
+    });
+    batch.set(quotaRef, {
+      requestCount: 1,
+      windowStartedAt: serverTimestamp(),
+      nextEligibleAt: serverTimestamp(),
+      lastRequestId: "free-listing_taker-1",
+      updatedAt: serverTimestamp()
+    });
+    await assertSucceeds(batch.commit());
   });
 
   it("blocks direct client writes to conversations and messages", async () => {

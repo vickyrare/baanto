@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/category_icon_selector.dart';
+import '../take/take_requests.dart';
 
 class GiveItemScreen extends StatelessWidget {
   const GiveItemScreen({
@@ -101,6 +102,10 @@ class GiveItemScreen extends StatelessWidget {
           ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),
+        if (isSignedIn) ...[
+          const SizedBox(height: 20),
+          const TakeRequestInbox(),
+        ],
       ],
     );
   }
