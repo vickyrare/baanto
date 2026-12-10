@@ -44,7 +44,7 @@ class _ContactSellerDialogState extends State<ContactSellerDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Contact seller'),
+      title: const Text('Contact user'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -283,7 +283,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                     const Divider(),
                     const SizedBox(height: 20),
                     Text(
-                      'Seller',
+                      'User',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -431,7 +431,7 @@ class _SellerSummary extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final sellerName = listing.sellerName.trim();
     final initial = sellerName.isEmpty
-        ? 'S'
+        ? 'U'
         : sellerName.substring(0, 1).toUpperCase();
     return Container(
       padding: const EdgeInsets.all(14),
@@ -455,27 +455,18 @@ class _SellerSummary extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  sellerName.isEmpty ? 'Seller' : sellerName,
+                  sellerName.isEmpty ? 'User' : sellerName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(
                     context,
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  listing.sellerHandle.isEmpty
-                      ? 'Independent seller'
-                      : '@${listing.sellerHandle}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
               ],
             ),
           ),
           IconButton.outlined(
-            tooltip: sendingMessage ? 'Sending message' : 'Contact seller',
+            tooltip: sendingMessage ? 'Sending message' : 'Contact user',
             onPressed: onContact,
             icon: Icon(
               sendingMessage
