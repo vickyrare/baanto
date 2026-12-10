@@ -1,9 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../widgets/category_icon_selector.dart';
 import '../take/take_requests.dart';
+import '../widgets/common_widgets.dart';
 
 class GiveItemScreen extends StatelessWidget {
   const GiveItemScreen({
@@ -124,6 +129,8 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
   final description = TextEditingController();
   String category = 'Clothes';
   String condition = 'Good';
+  Uint8List? photoBytes;
+  String photoContentType = 'image/jpeg';
   bool saving = false;
 
   @override
@@ -133,8 +140,30 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
+      if (mounted) showSnack(context, 'Choose an image up to 8 MB.');
+      return;
+    }
+    setState(() {
+      photoBytes = bytes;
+      photoContentType = picked.mimeType ?? 'image/jpeg';
+    });
+  }
+
   Future<void> _post() async {
     if (!formKey.currentState!.validate()) return;
+    if (photoBytes == null) {
+      showSnack(context, 'Add at least one photo before posting.');
+      return;
+    }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     setState(() => saving = true);
@@ -149,7 +178,18 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
           : (user.displayName?.trim().isNotEmpty == true
                 ? user.displayName!.trim()
                 : 'Baanto member');
-      await FirebaseFirestore.instance.collection('listings').add({
+      final listings = FirebaseFirestore.instance.collection('listings');
+      final listingRef = listings.doc();
+      final extension = photoContentType.contains('png') ? 'png' : 'jpg';
+      final imageRef = FirebaseStorage.instance.ref(
+        'listing-images/${user.uid}/${listingRef.id}-1.$extension',
+      );
+      await imageRef.putData(
+        photoBytes!,
+        SettableMetadata(contentType: photoContentType),
+      );
+      final imageUrl = await imageRef.getDownloadURL();
+      await listingRef.set({
         'title': title.text.trim(),
         'description': description.text.trim(),
         'category': category,
@@ -169,8 +209,8 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
         'sellerRating': 0,
         'itemSpecifics': <String>[],
         'colors': <String>['#0f766e', '#99f6e4'],
-        'primaryImageUrl': '',
-        'imageUrls': <String>[],
+        'primaryImageUrl': imageUrl,
+        'imageUrls': <String>[imageUrl],
         'createdAt': FieldValue.serverTimestamp(),
       });
       if (mounted) Navigator.of(context).pop();
@@ -197,6 +237,33 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
                 ? 'Enter an item title'
                 : null,
           ),
+          const SizedBox(height: 14),
+          Text(
+            'Photo',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: saving ? null : _pickPhoto,
+            icon: const Icon(Icons.add_a_photo_outlined),
+            label: Text(
+              photoBytes == null ? 'Add a photo (required)' : 'Change photo',
+            ),
+          ),
+          if (photoBytes != null) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(
+                photoBytes!,
+                height: 180,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Text(
             'Category',

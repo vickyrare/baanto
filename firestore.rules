@@ -213,7 +213,12 @@ service cloud.firestore {
         && request.resource.data.sellerId == request.auth.uid
         && request.resource.data.price == 0
         && request.resource.data.status == "active"
-        && request.resource.data.moderationState == "clear";
+        && request.resource.data.moderationState == "clear"
+        && request.resource.data.primaryImageUrl is string
+        && request.resource.data.primaryImageUrl.size() > 0
+        && request.resource.data.imageUrls is list
+        && request.resource.data.imageUrls.size() > 0
+        && request.resource.data.imageUrls[0] == request.resource.data.primaryImageUrl;
       allow update, delete: if false;
     }
 

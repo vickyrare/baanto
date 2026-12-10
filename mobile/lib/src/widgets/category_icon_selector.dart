@@ -13,12 +13,13 @@ const baantoAllCategory = BaantoCategory(
 );
 
 const baantoGivingCategories = <BaantoCategory>[
-  BaantoCategory(name: 'Clothes', icon: Icons.checkroom_outlined),
-  BaantoCategory(name: 'Food', icon: Icons.restaurant_outlined),
-  BaantoCategory(name: 'Medicines', icon: Icons.medication_outlined),
-  BaantoCategory(name: 'Furniture', icon: Icons.chair_outlined),
   BaantoCategory(name: 'Books', icon: Icons.menu_book_outlined),
+  BaantoCategory(name: 'Clothes', icon: Icons.checkroom_outlined),
   BaantoCategory(name: 'Electronics', icon: Icons.devices_other_outlined),
+  BaantoCategory(name: 'Food', icon: Icons.restaurant_outlined),
+  BaantoCategory(name: 'Furniture', icon: Icons.chair_outlined),
+  BaantoCategory(name: 'Medicines', icon: Icons.medication_outlined),
+  BaantoCategory(name: 'Toys', icon: Icons.toys_outlined),
 ];
 
 class CategoryIconSelector extends StatelessWidget {

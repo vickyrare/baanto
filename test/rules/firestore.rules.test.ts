@@ -281,6 +281,28 @@ describe("firestore.rules", () => {
     );
   });
 
+  it("requires a primary image for free listings", async () => {
+    await seedDoc("users/seller-1", activeUser());
+
+    await assertFails(
+      setDoc(
+        doc(authedDb("seller-1"), "listings/free-without-image"),
+        listingData({ price: 0, primaryImageUrl: "", imageUrls: [] })
+      )
+    );
+
+    await assertSucceeds(
+      setDoc(
+        doc(authedDb("seller-1"), "listings/free-with-image"),
+        listingData({
+          price: 0,
+          primaryImageUrl: "https://storage.example/free-item.jpg",
+          imageUrls: ["https://storage.example/free-item.jpg"]
+        })
+      )
+    );
+  });
+
   it("blocks direct listing creates with variants", async () => {
     await seedDoc("users/seller-1", activeUser());
 
