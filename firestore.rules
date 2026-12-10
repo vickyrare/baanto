@@ -161,38 +161,6 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/takeLimits/$(requesterId)).data.lastCollectedRequestId == requestId;
     }
 
-    function listingHasRequiredFields(data) {
-      return data.title is string
-        && data.slug is string
-        && data.category is string
-        && data.condition is string
-        && data.description is string
-        && data.shipping is string
-        && (!("postageCost" in data) || (data.postageCost is number && data.postageCost >= 0))
-        && (!("location" in data) || data.location is string)
-        && data.sellerId is string
-        && data.sellerName is string
-        && data.sellerHandle is string
-        && (!("sellerLocation" in data) || data.sellerLocation is string)
-        && data.status in ["active", "draft", "sold"]
-        && data.moderationState in ["clear", "hidden", "appealed"]
-        && data.moderationNote is string
-        && data.moderationAppealNote is string
-        && data.price is number
-        && data.price > 0
-        && data.quantity is int
-        && data.quantity >= 0
-        && data.sellerRating is number
-        && data.itemSpecifics is list
-        && data.colors is list
-        && data.colors.size() == 2
-        && data.primaryImageUrl is string
-        && data.imageUrls is list
-        && (!("imageRotations" in data) || data.imageRotations is list)
-        && (!("variantOptions" in data) || data.variantOptions is list)
-        && (!("variants" in data) || data.variants is list);
-    }
-
     function isConversationParticipant(data) {
       return isSignedIn()
         && (
