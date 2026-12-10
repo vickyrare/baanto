@@ -123,11 +123,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettableMetadata(contentType: contentType),
       );
       final photoUrl = await avatarRef.getDownloadURL();
-      await EcommerceApiClient().post(
-        '/api/mobile/profile',
-        user: user,
-        body: {'action': 'update_photo', 'photoURL': photoUrl},
-      );
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'photoURL': photoUrl,
+      }, SetOptions(merge: true));
       await user.updatePhotoURL(photoUrl);
       if (mounted) {
         showSnack(
