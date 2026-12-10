@@ -140,9 +140,12 @@ service cloud.firestore {
         || (isSignedIn() && resource.data.sellerId == request.auth.uid)
         || isAdmin();
 
-      // Listing mutations go through /api/listings. This keeps seller-role,
-      // ownership, and moderation-controlled fields out of client control.
-      allow create, update, delete: if false;
+      allow create: if canSell()
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.price == 0
+        && request.resource.data.status == "active"
+        && request.resource.data.moderationState == "clear";
+      allow update, delete: if false;
     }
 
     match /users/{userId} {

@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class GiveItemScreen extends StatelessWidget {
@@ -75,7 +77,13 @@ class GiveItemScreen extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         FilledButton.icon(
-          onPressed: onContinue,
+          onPressed: isSignedIn
+              ? () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const FreeItemPostScreen(),
+                  ),
+                )
+              : onContinue,
           icon: Icon(
             isSignedIn ? Icons.add_circle_outline : Icons.person_outline,
           ),
@@ -94,6 +102,131 @@ class GiveItemScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+class FreeItemPostScreen extends StatefulWidget {
+  const FreeItemPostScreen({super.key});
+
+  @override
+  State<FreeItemPostScreen> createState() => _FreeItemPostScreenState();
+}
+
+class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
+  final formKey = GlobalKey<FormState>();
+  final title = TextEditingController();
+  final description = TextEditingController();
+  String condition = 'Good';
+  bool saving = false;
+
+  @override
+  void dispose() {
+    title.dispose();
+    description.dispose();
+    super.dispose();
+  }
+
+  Future<void> _post() async {
+    if (!formKey.currentState!.validate()) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    setState(() => saving = true);
+    try {
+      final profile = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      final data = profile.data() ?? const <String, dynamic>{};
+      final name = (data['displayName'] as String?)?.trim().isNotEmpty == true
+          ? (data['displayName'] as String).trim()
+          : (user.displayName?.trim().isNotEmpty == true
+                ? user.displayName!.trim()
+                : 'Baanto member');
+      await FirebaseFirestore.instance.collection('listings').add({
+        'title': title.text.trim(),
+        'description': description.text.trim(),
+        'category': 'Other',
+        'condition': condition,
+        'price': 0,
+        'quantity': 1,
+        'sellerId': user.uid,
+        'sellerName': name,
+        'sellerHandle': '',
+        'location': (data['location'] as String?) ?? '',
+        'shipping': 'Collection arranged privately',
+        'postageCost': 0,
+        'status': 'active',
+        'moderationState': 'clear',
+        'moderationNote': '',
+        'moderationAppealNote': '',
+        'sellerRating': 0,
+        'itemSpecifics': <String>[],
+        'colors': <String>['#0f766e', '#99f6e4'],
+        'primaryImageUrl': '',
+        'imageUrls': <String>[],
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Post a free item')),
+    body: Form(
+      key: formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          TextFormField(
+            controller: title,
+            decoration: const InputDecoration(
+              labelText: 'What are you giving?',
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Enter an item title'
+                : null,
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+          // ignore: deprecated_member_use
+          value: condition,
+            decoration: const InputDecoration(
+              labelText: 'Condition',
+              border: OutlineInputBorder(),
+            ),
+            items: const ['New', 'Like New', 'Good', 'Used']
+                .map(
+                  (value) => DropdownMenuItem(value: value, child: Text(value)),
+                )
+                .toList(),
+            onChanged: (value) =>
+                setState(() => condition = value ?? condition),
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: description,
+            minLines: 3,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              labelText: 'Description',
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Describe the item'
+                : null,
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: saving ? null : _post,
+            child: Text(saving ? 'Posting...' : 'Post for free'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _GivingStep extends StatelessWidget {
