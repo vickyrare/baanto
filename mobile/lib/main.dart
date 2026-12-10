@@ -824,6 +824,11 @@ class _BuyerShellState extends State<BuyerShell> {
 
             return Scaffold(
               appBar: AppBar(title: const _AppTitle(), centerTitle: false),
+              // Keep each tab at its full height. On some Android devices a
+              // dismissed keyboard can leave a stale inset behind and clip the
+              // active tab above the navigation bar. Scrollable forms can still
+              // be moved above the keyboard by the user.
+              resizeToAvoidBottomInset: false,
               body: SafeArea(child: screens[selectedIndex]),
               floatingActionButton: FloatingActionButton(
                 tooltip: widget.isDarkMode ? 'Use light mode' : 'Use dark mode',
