@@ -37,15 +37,20 @@ Future<void> requestFreeItem({
     final now = DateTime.now();
     var count = 1;
     var newWindow = true;
+    var hasValidQuota = false;
 
     if (quotaSnapshot.exists) {
       final quota = quotaSnapshot.data() ?? const <String, dynamic>{};
       final windowStartedAt = quota['windowStartedAt'];
       final nextEligibleAt = quota['nextEligibleAt'];
-      if (nextEligibleAt is Timestamp && nextEligibleAt.toDate().isAfter(now)) {
+      hasValidQuota =
+          quota['requestCount'] is int &&
+          windowStartedAt is Timestamp &&
+          nextEligibleAt is Timestamp;
+      if (hasValidQuota && nextEligibleAt.toDate().isAfter(now)) {
         throw StateError('You can request another item after your 7-day wait.');
       }
-      if (windowStartedAt is Timestamp &&
+      if (hasValidQuota &&
           now.difference(windowStartedAt.toDate()) < _fairnessWindow) {
         newWindow = false;
         count = (quota['requestCount'] as int? ?? 0) + 1;
@@ -69,7 +74,7 @@ Future<void> requestFreeItem({
       'windowStartedAt': newWindow
           ? FieldValue.serverTimestamp()
           : quotaSnapshot.data()!['windowStartedAt'],
-      'nextEligibleAt': quotaSnapshot.exists
+      'nextEligibleAt': hasValidQuota
           ? quotaSnapshot.data()!['nextEligibleAt']
           : FieldValue.serverTimestamp(),
       'lastRequestId': requestRef.id,

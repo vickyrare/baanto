@@ -110,19 +110,34 @@ service cloud.firestore {
         && hasLinkedPendingRequest(userId, request.resource.data);
     }
 
+    function hasValidTakeLimit(data) {
+      return "requestCount" in data
+        && "windowStartedAt" in data
+        && "nextEligibleAt" in data
+        && data.requestCount is int
+        && data.windowStartedAt is timestamp
+        && data.nextEligibleAt is timestamp;
+    }
+
     function isValidTakeLimitRequestUpdate(userId) {
-      let rollingWindow = request.time - resource.data.windowStartedAt < duration.value(7, "d");
       return hasLinkedPendingRequest(userId, request.resource.data)
-        && request.resource.data.nextEligibleAt == resource.data.nextEligibleAt
         && request.resource.data.updatedAt == request.time
         && (
-          (rollingWindow
-            && request.resource.data.windowStartedAt == resource.data.windowStartedAt
-            && request.resource.data.requestCount == resource.data.requestCount + 1
-            && request.resource.data.requestCount <= 10)
-          || (!rollingWindow
+          (!hasValidTakeLimit(resource.data)
             && request.resource.data.windowStartedAt == request.time
+            && request.resource.data.nextEligibleAt == request.time
             && request.resource.data.requestCount == 1)
+          || (hasValidTakeLimit(resource.data)
+            && request.resource.data.nextEligibleAt == resource.data.nextEligibleAt
+            && (
+              (request.time - resource.data.windowStartedAt < duration.value(7, "d")
+                && request.resource.data.windowStartedAt == resource.data.windowStartedAt
+                && request.resource.data.requestCount == resource.data.requestCount + 1
+                && request.resource.data.requestCount <= 10)
+              || (request.time - resource.data.windowStartedAt >= duration.value(7, "d")
+                && request.resource.data.windowStartedAt == request.time
+                && request.resource.data.requestCount == 1)
+            ))
         );
     }
 
