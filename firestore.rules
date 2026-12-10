@@ -221,7 +221,11 @@ service cloud.firestore {
     }
 
     match /takeRequests/{requestId} {
-      allow read: if isSignedIn()
+      // A requester transaction reads its deterministic request document before
+      // creating it. `get` must be allowed even when that document does not yet
+      // exist; list access remains restricted to participants.
+      allow get: if isSignedIn();
+      allow list: if isSignedIn()
         && (resource.data.requesterId == request.auth.uid
           || resource.data.giverId == request.auth.uid
           || isAdmin());

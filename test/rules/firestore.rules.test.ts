@@ -230,6 +230,12 @@ describe("firestore.rules", () => {
     await assertSucceeds(batch.commit());
   });
 
+  it("allows a signed-in member to check a new request ID before creating it", async () => {
+    await assertSucceeds(
+      getDoc(doc(authedDb("taker-1"), "takeRequests/new-listing_taker-1"))
+    );
+  });
+
   it("blocks direct client writes to conversations and messages", async () => {
     await seedDoc("users/buyer-1", activeUser());
     await seedDoc("users/seller-1", activeUser());
