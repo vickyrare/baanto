@@ -237,6 +237,17 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
     }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    await user.reload();
+    final refreshedUser = FirebaseAuth.instance.currentUser;
+    if (refreshedUser == null || !refreshedUser.emailVerified) {
+      if (mounted) {
+        showSnack(
+          context,
+          'Verify your email in Profile before posting an item.',
+        );
+      }
+      return;
+    }
     setState(() => saving = true);
     try {
       final profile = await FirebaseFirestore.instance
@@ -251,7 +262,10 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
                 : 'Baanto member');
       final listings = FirebaseFirestore.instance.collection('listings');
       final listingRef = listings.doc();
-      final uploaded = await _uploadPhotos(user, listingRef.id);
+      final uploaded = await _uploadPhotos(
+        refreshedUser,
+        listingRef.id,
+      ).timeout(const Duration(minutes: 1));
       final imageUrls = uploaded[0];
       final mediumImageUrls = uploaded[1];
       final thumbnailImageUrls = uploaded[2];
@@ -262,7 +276,7 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
         'condition': condition,
         'price': 0,
         'quantity': 1,
-        'sellerId': user.uid,
+        'sellerId': refreshedUser.uid,
         'sellerName': name,
         'sellerHandle': '',
         'location': location.text.trim(),
@@ -284,6 +298,9 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
         'createdAt': FieldValue.serverTimestamp(),
       });
       if (mounted) Navigator.of(context).pop();
+    } catch (error, stackTrace) {
+      debugPrint('Could not post free item: $error\n$stackTrace');
+      if (mounted) showSnack(context, cleanError(error));
     } finally {
       if (mounted) setState(() => saving = false);
     }
