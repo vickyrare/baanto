@@ -8,6 +8,7 @@ import '../app_config.dart';
 import '../browse/browse_widgets.dart';
 import '../listing/listing_detail.dart';
 import '../models/mobile_models.dart';
+import '../widgets/category_icon_selector.dart';
 import '../widgets/common_widgets.dart';
 
 const mobileBrowsePageSize = 10;
@@ -428,6 +429,18 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 onSubmitted: _applySearch,
               ),
               const SizedBox(height: 14),
+              CategoryIconSelector(
+                categories: const [
+                  baantoAllCategory,
+                  ...baantoGivingCategories,
+                ],
+                selectedCategory: selectedCategory,
+                onSelected: (value) => setState(() {
+                  selectedCategory = value;
+                  currentPage = 0;
+                }),
+              ),
+              const SizedBox(height: 8),
               BrowseDiscoveryChips(
                 recentSearches: recentSearches,
                 categories: topBrowseCategories(allListings),

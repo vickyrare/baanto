@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/category_icon_selector.dart';
+
 class GiveItemScreen extends StatelessWidget {
   const GiveItemScreen({
     required this.isSignedIn,
@@ -115,6 +117,7 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
   final formKey = GlobalKey<FormState>();
   final title = TextEditingController();
   final description = TextEditingController();
+  String category = 'Clothes';
   String condition = 'Good';
   bool saving = false;
 
@@ -144,7 +147,7 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
       await FirebaseFirestore.instance.collection('listings').add({
         'title': title.text.trim(),
         'description': description.text.trim(),
-        'category': 'Other',
+        'category': category,
         'condition': condition,
         'price': 0,
         'quantity': 1,
@@ -190,9 +193,22 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
                 : null,
           ),
           const SizedBox(height: 14),
+          Text(
+            'Category',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          CategoryIconSelector(
+            categories: baantoGivingCategories,
+            selectedCategory: category,
+            onSelected: (value) => setState(() => category = value),
+          ),
+          const SizedBox(height: 14),
           DropdownButtonFormField<String>(
-          // ignore: deprecated_member_use
-          value: condition,
+            // ignore: deprecated_member_use
+            value: condition,
             decoration: const InputDecoration(
               labelText: 'Condition',
               border: OutlineInputBorder(),
