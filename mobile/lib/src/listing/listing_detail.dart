@@ -144,6 +144,18 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         showSnack(context, 'This is your listing.');
         return;
       }
+      final request = await FirebaseFirestore.instance
+          .collection('takeRequests')
+          .doc('${listing.id}_${user.uid}')
+          .get();
+      if (!context.mounted) return;
+      if (request.data()?['status'] != 'accepted') {
+        showSnack(
+          context,
+          'Messaging unlocks after the giver accepts your request.',
+        );
+        return;
+      }
       final message = await showDialog<String>(
         context: context,
         builder: (context) => ContactSellerDialog(listing: listing),
@@ -282,15 +294,34 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    _SellerSummary(
-                      listing: listing,
-                      onContact: isOwnListing || listing.sellerId.isEmpty
-                          ? null
-                          : (sendingMessage
-                                ? null
-                                : () => _contactSeller(context)),
-                      sendingMessage: sendingMessage,
-                    ),
+                    if (isOwnListing || listing.sellerId.isEmpty)
+                      _SellerSummary(
+                        listing: listing,
+                        onContact: null,
+                        sendingMessage: sendingMessage,
+                        messagingAvailable: false,
+                      )
+                    else
+                      StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                        stream: FirebaseFirestore.instance
+                            .collection('takeRequests')
+                            .doc(
+                              '${listing.id}_${FirebaseAuth.instance.currentUser?.uid ?? ''}',
+                            )
+                            .snapshots(),
+                        builder: (context, snapshot) {
+                          final isAccepted =
+                              snapshot.data?.data()?['status'] == 'accepted';
+                          return _SellerSummary(
+                            listing: listing,
+                            onContact: isAccepted && !sendingMessage
+                                ? () => _contactSeller(context)
+                                : null,
+                            sendingMessage: sendingMessage,
+                            messagingAvailable: isAccepted,
+                          );
+                        },
+                      ),
                     const SizedBox(height: 24),
                     const Divider(),
                     const SizedBox(height: 20),
@@ -413,11 +444,13 @@ class _SellerSummary extends StatelessWidget {
     required this.listing,
     required this.onContact,
     required this.sendingMessage,
+    required this.messagingAvailable,
   });
 
   final Listing listing;
   final VoidCallback? onContact;
   final bool sendingMessage;
+  final bool messagingAvailable;
 
   @override
   Widget build(BuildContext context) {
@@ -455,16 +488,29 @@ class _SellerSummary extends StatelessWidget {
                     context,
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),
+                if (!messagingAvailable)
+                  Text(
+                    'Messaging unlocks after they accept your request.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
               ],
             ),
           ),
           IconButton.outlined(
-            tooltip: sendingMessage ? 'Sending message' : 'Contact user',
+            tooltip: sendingMessage
+                ? 'Sending message'
+                : messagingAvailable
+                ? 'Contact user'
+                : 'Available after request approval',
             onPressed: onContact,
             icon: Icon(
               sendingMessage
                   ? Icons.hourglass_top_outlined
-                  : Icons.chat_outlined,
+                  : messagingAvailable
+                  ? Icons.chat_outlined
+                  : Icons.lock_outline,
             ),
           ),
         ],

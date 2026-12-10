@@ -161,6 +161,11 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/takeLimits/$(requesterId)).data.lastCollectedRequestId == requestId;
     }
 
+    function hasAcceptedTakeRequest(listingId, requesterId) {
+      return exists(/databases/$(database)/documents/takeRequests/$(listingId + "_" + requesterId))
+        && get(/databases/$(database)/documents/takeRequests/$(listingId + "_" + requesterId)).data.status == "accepted";
+    }
+
     function isConversationParticipant(data) {
       return isSignedIn()
         && (
@@ -337,6 +342,7 @@ service cloud.firestore {
         && request.resource.data.listingId is string
         && conversationId == request.resource.data.listingId + "__" + request.auth.uid
         && get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data.sellerId == request.resource.data.sellerId
+        && hasAcceptedTakeRequest(request.resource.data.listingId, request.auth.uid)
         && request.resource.data.participantIds is list
         && request.auth.uid in request.resource.data.participantIds
         && request.resource.data.sellerId in request.resource.data.participantIds

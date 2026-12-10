@@ -9,8 +9,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../api/ecommerce_api_client.dart';
 import '../app_config.dart';
+import '../api/ecommerce_api_client.dart' show isAllowedImageUpload;
 import '../auth/auth_screen.dart';
 import '../models/mobile_models.dart';
 import '../orders/order_widgets.dart';
@@ -23,11 +23,10 @@ Future<void> unregisterCurrentNotificationToken() async {
   try {
     final token = await FirebaseMessaging.instance.getToken();
     if (token != null && token.isNotEmpty) {
-      await EcommerceApiClient().post(
-        '/api/mobile/notification-token',
-        user: user,
-        body: {'action': 'unregister', 'token': token, 'platform': 'android'},
-      );
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'notificationToken': FieldValue.delete(),
+        'notificationTokenUpdatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     }
     await FirebaseMessaging.instance.deleteToken();
   } catch (error, stack) {
@@ -74,16 +73,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .toLowerCase()
           .replaceAll(RegExp(r'[^a-z0-9._-]'), '')
           .replaceAll(RegExp(r'^@+'), '');
-      await EcommerceApiClient().post(
-        '/api/mobile/profile',
-        user: user,
-        body: {
-          'action': 'update_profile',
-          'displayName': input.displayName,
-          'handle': nextHandle,
-          'location': input.location,
-        },
-      );
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'displayName': input.displayName,
+        'handle': nextHandle,
+        'location': input.location,
+      }, SetOptions(merge: true));
       if (user.displayName != input.displayName) {
         await user.updateDisplayName(input.displayName);
       }
