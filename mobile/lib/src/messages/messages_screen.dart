@@ -58,15 +58,6 @@ class _MessagesScreenState extends State<MessagesScreen> {
     ConversationSummary conversation,
   ) async {
     setState(() => selectedConversation = conversation);
-    try {
-      await widget.api.post(
-        '/api/messages',
-        user: user,
-        body: {'action': 'mark_seen', 'conversationId': conversation.id},
-      );
-    } catch (_) {
-      // Read receipts should not block opening the thread.
-    }
   }
 
   @override

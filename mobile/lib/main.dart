@@ -433,7 +433,6 @@ class PushNotificationRegistrar extends StatefulWidget {
 }
 
 class _PushNotificationRegistrarState extends State<PushNotificationRegistrar> {
-  final api = EcommerceApiClient();
   StreamSubscription<User?>? authSubscription;
   StreamSubscription<String>? tokenSubscription;
   StreamSubscription<RemoteMessage>? foregroundMessageSubscription;
@@ -505,10 +504,12 @@ class _PushNotificationRegistrarState extends State<PushNotificationRegistrar> {
   Future<void> _sendToken(User user, String token) async {
     if (registeredUid == user.uid && registeredToken == token) return;
     try {
-      await api.post(
-        '/api/mobile/notification-token',
-        user: user,
-        body: {'action': 'register', 'token': token, 'platform': 'android'},
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
+        {
+          'notificationToken': token,
+          'notificationTokenUpdatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
       );
       registeredUid = user.uid;
       registeredToken = token;
