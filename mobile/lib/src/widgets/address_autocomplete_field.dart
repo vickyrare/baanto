@@ -65,6 +65,7 @@ class _AddressAutocompleteFieldState extends State<AddressAutocompleteField> {
   }
 
   Future<List<AddressLocation>> _fetchSuggestions(String query) async {
+    if (AppConfig.mapboxAccessToken.trim().isEmpty) return const [];
     final uri = Uri.https(
       'api.mapbox.com',
       '/geocoding/v5/mapbox.places/${Uri.encodeComponent(query.trim())}.json',
@@ -134,6 +135,16 @@ class _AddressAutocompleteFieldState extends State<AddressAutocompleteField> {
               : null,
         ),
       ),
+      if (AppConfig.mapboxAccessToken.trim().isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'Address search is not configured in this build.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ),
       if (results.isNotEmpty)
         Material(
           elevation: 3,
