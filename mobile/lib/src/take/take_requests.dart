@@ -95,6 +95,12 @@ class TakeRequestInbox extends StatelessWidget {
             'status': 'collected',
             'collectedAt': FieldValue.serverTimestamp(),
           });
+          transaction.update(
+            firestore
+                .collection('listings')
+                .doc(request.data()['listingId'] as String),
+            {'status': 'given', 'givenAt': FieldValue.serverTimestamp()},
+          );
           transaction
               .update(firestore.collection('takeLimits').doc(requesterId), {
                 'nextEligibleAt': DateTime.now().add(

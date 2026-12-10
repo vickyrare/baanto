@@ -219,7 +219,13 @@ service cloud.firestore {
         && request.resource.data.imageUrls is list
         && request.resource.data.imageUrls.size() > 0
         && request.resource.data.imageUrls[0] == request.resource.data.primaryImageUrl;
-      allow update, delete: if false;
+      allow update: if isSignedIn()
+        && resource.data.sellerId == request.auth.uid
+        && resource.data.status == "active"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "givenAt"])
+        && request.resource.data.status == "given"
+        && request.resource.data.givenAt == request.time;
+      allow delete: if false;
     }
 
     match /takeRequests/{requestId} {

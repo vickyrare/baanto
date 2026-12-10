@@ -303,6 +303,33 @@ describe("firestore.rules", () => {
     );
   });
 
+  it("allows a giver to mark an active listing as given", async () => {
+    await seedDoc("users/seller-1", activeUser());
+    await seedDoc(
+      "listings/free-listing",
+      listingData({
+        sellerId: "seller-1",
+        price: 0,
+        primaryImageUrl: "https://storage.example/free-item.jpg",
+        imageUrls: ["https://storage.example/free-item.jpg"]
+      })
+    );
+
+    await assertSucceeds(
+      updateDoc(doc(authedDb("seller-1"), "listings/free-listing"), {
+        status: "given",
+        givenAt: serverTimestamp()
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(authedDb("outsider-1"), "listings/free-listing"), {
+        status: "given",
+        givenAt: serverTimestamp()
+      })
+    );
+  });
+
   it("blocks direct listing creates with variants", async () => {
     await seedDoc("users/seller-1", activeUser());
 

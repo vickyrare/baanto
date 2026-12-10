@@ -6,9 +6,11 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../widgets/category_icon_selector.dart';
 import '../take/take_requests.dart';
+import '../utils/mobile_image_variants.dart';
+import '../widgets/category_icon_selector.dart';
 import '../widgets/common_widgets.dart';
+import 'giver_items_screen.dart';
 
 class GiveItemScreen extends StatelessWidget {
   const GiveItemScreen({
@@ -99,6 +101,16 @@ class GiveItemScreen extends StatelessWidget {
             isSignedIn ? 'Post a free item' : 'Sign in to post a free item',
           ),
         ),
+        if (isSignedIn) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const GiverItemsScreen()),
+            ),
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: const Text('Your items'),
+          ),
+        ],
         const SizedBox(height: 12),
         Text(
           'Baanto never allows sales, deposits, or delivery charges. If someone asks for money, report them.',
@@ -124,13 +136,13 @@ class FreeItemPostScreen extends StatefulWidget {
 }
 
 class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
+  static const maxPhotos = 5;
   final formKey = GlobalKey<FormState>();
   final title = TextEditingController();
   final description = TextEditingController();
   String category = 'Clothes';
   String condition = 'Good';
-  Uint8List? photoBytes;
-  String photoContentType = 'image/jpeg';
+  final photos = <_PostPhoto>[];
   bool saving = false;
 
   @override
@@ -140,27 +152,87 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
     super.dispose();
   }
 
-  Future<void> _pickPhoto() async {
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1600,
-      imageQuality: 85,
-    );
-    if (picked == null) return;
-    final bytes = await picked.readAsBytes();
-    if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
-      if (mounted) showSnack(context, 'Choose an image up to 8 MB.');
+  Future<void> _pickPhotos() async {
+    final remaining = maxPhotos - photos.length;
+    if (remaining <= 0) {
+      showSnack(context, 'You can add up to $maxPhotos photos.');
       return;
     }
-    setState(() {
-      photoBytes = bytes;
-      photoContentType = picked.mimeType ?? 'image/jpeg';
-    });
+    final picked = await ImagePicker().pickMultiImage(
+      maxWidth: 2200,
+      imageQuality: 92,
+    );
+    if (picked.isEmpty) return;
+    final selected = <_PostPhoto>[];
+    for (final image in picked.take(remaining)) {
+      final bytes = await image.readAsBytes();
+      if (bytes.isNotEmpty && bytes.length <= 8 * 1024 * 1024) {
+        selected.add(
+          _PostPhoto(bytes: bytes, contentType: image.mimeType ?? 'image/jpeg'),
+        );
+      }
+    }
+    if (selected.isEmpty) {
+      if (mounted) showSnack(context, 'Choose image files up to 8 MB.');
+      return;
+    }
+    setState(() => photos.addAll(selected));
+  }
+
+  Future<List<List<String>>> _uploadPhotos(User user, String listingId) async {
+    final full = <String>[];
+    final medium = <String>[];
+    final thumbnail = <String>[];
+    for (var index = 0; index < photos.length; index += 1) {
+      final photo = photos[index];
+      final large = await resizedAndRotatedMobileImageVariant(
+        photo.bytes,
+        photo.contentType,
+        maxDimension: 1600,
+        quarterTurns: photo.quarterTurns,
+      );
+      final mediumVariant = await resizedAndRotatedMobileImageVariant(
+        photo.bytes,
+        photo.contentType,
+        maxDimension: 820,
+        quarterTurns: photo.quarterTurns,
+      );
+      final thumbnailVariant = await resizedAndRotatedMobileImageVariant(
+        photo.bytes,
+        photo.contentType,
+        maxDimension: 260,
+        quarterTurns: photo.quarterTurns,
+      );
+      final basePath = 'listing-images/${user.uid}/$listingId-${index + 1}';
+      final largeRef = FirebaseStorage.instance.ref('$basePath-large.png');
+      final mediumRef = FirebaseStorage.instance.ref('$basePath-medium.png');
+      final thumbnailRef = FirebaseStorage.instance.ref(
+        '$basePath-thumbnail.png',
+      );
+      await Future.wait([
+        largeRef.putData(
+          large.bytes,
+          SettableMetadata(contentType: large.contentType),
+        ),
+        mediumRef.putData(
+          mediumVariant.bytes,
+          SettableMetadata(contentType: mediumVariant.contentType),
+        ),
+        thumbnailRef.putData(
+          thumbnailVariant.bytes,
+          SettableMetadata(contentType: thumbnailVariant.contentType),
+        ),
+      ]);
+      full.add(await largeRef.getDownloadURL());
+      medium.add(await mediumRef.getDownloadURL());
+      thumbnail.add(await thumbnailRef.getDownloadURL());
+    }
+    return [full, medium, thumbnail];
   }
 
   Future<void> _post() async {
     if (!formKey.currentState!.validate()) return;
-    if (photoBytes == null) {
+    if (photos.isEmpty) {
       showSnack(context, 'Add at least one photo before posting.');
       return;
     }
@@ -180,15 +252,10 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
                 : 'Baanto member');
       final listings = FirebaseFirestore.instance.collection('listings');
       final listingRef = listings.doc();
-      final extension = photoContentType.contains('png') ? 'png' : 'jpg';
-      final imageRef = FirebaseStorage.instance.ref(
-        'listing-images/${user.uid}/${listingRef.id}-1.$extension',
-      );
-      await imageRef.putData(
-        photoBytes!,
-        SettableMetadata(contentType: photoContentType),
-      );
-      final imageUrl = await imageRef.getDownloadURL();
+      final uploaded = await _uploadPhotos(user, listingRef.id);
+      final imageUrls = uploaded[0];
+      final mediumImageUrls = uploaded[1];
+      final thumbnailImageUrls = uploaded[2];
       await listingRef.set({
         'title': title.text.trim(),
         'description': description.text.trim(),
@@ -209,8 +276,10 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
         'sellerRating': 0,
         'itemSpecifics': <String>[],
         'colors': <String>['#0f766e', '#99f6e4'],
-        'primaryImageUrl': imageUrl,
-        'imageUrls': <String>[imageUrl],
+        'primaryImageUrl': imageUrls.first,
+        'imageUrls': imageUrls,
+        'mediumImageUrls': mediumImageUrls,
+        'thumbnailImageUrls': thumbnailImageUrls,
         'createdAt': FieldValue.serverTimestamp(),
       });
       if (mounted) Navigator.of(context).pop();
@@ -239,29 +308,75 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            'Photo',
+            'Photos',
             style: Theme.of(
               context,
             ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
+          Text(
+            'Add 1 to $maxPhotos photos. Rotate each preview before posting.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: saving ? null : _pickPhoto,
+            onPressed: saving || photos.length >= maxPhotos
+                ? null
+                : _pickPhotos,
             icon: const Icon(Icons.add_a_photo_outlined),
             label: Text(
-              photoBytes == null ? 'Add a photo (required)' : 'Change photo',
+              photos.isEmpty ? 'Add photos (required)' : 'Add more photos',
             ),
           ),
-          if (photoBytes != null) ...[
+          if (photos.isNotEmpty) ...[
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.memory(
-                photoBytes!,
-                height: 180,
-                width: double.infinity,
-                fit: BoxFit.cover,
-              ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: photos.asMap().entries.map((entry) {
+                final index = entry.key;
+                final photo = entry.value;
+                return SizedBox(
+                  width: 112,
+                  child: Column(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: SizedBox(
+                          width: 112,
+                          height: 112,
+                          child: RotatedBox(
+                            quarterTurns: photo.quarterTurns,
+                            child: Image.memory(photo.bytes, fit: BoxFit.cover),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            tooltip: 'Rotate photo',
+                            onPressed: saving
+                                ? null
+                                : () => setState(
+                                    () => photo.quarterTurns =
+                                        (photo.quarterTurns + 1) % 4,
+                                  ),
+                            icon: const Icon(Icons.rotate_right_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'Remove photo',
+                            onPressed: saving
+                                ? null
+                                : () => setState(() => photos.removeAt(index)),
+                            icon: const Icon(Icons.close_outlined),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
             ),
           ],
           const SizedBox(height: 14),
@@ -315,6 +430,14 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
       ),
     ),
   );
+}
+
+class _PostPhoto {
+  _PostPhoto({required this.bytes, required this.contentType});
+
+  final Uint8List bytes;
+  final String contentType;
+  int quarterTurns = 0;
 }
 
 class _GivingStep extends StatelessWidget {
