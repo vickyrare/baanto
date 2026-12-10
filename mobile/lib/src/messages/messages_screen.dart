@@ -8,6 +8,7 @@ import '../api/ecommerce_api_client.dart';
 import '../app_config.dart';
 import '../auth/profile_helpers.dart';
 import '../models/mobile_models.dart';
+import 'message_service.dart';
 import '../utils/mobile_image_variants.dart';
 import '../widgets/common_widgets.dart';
 
@@ -346,19 +347,16 @@ class _MessageThreadPanelState extends State<MessageThreadPanel> {
     try {
       final profile = await userProfileData(widget.user);
       final attachments = await _uploadPickedImages();
-      await widget.api.post(
-        '/api/messages',
+      await sendConversationMessage(
         user: widget.user,
-        body: {
-          'conversation': widget.conversation.toApiJson(),
-          'sender': senderPayload(widget.user, profile),
-          'body': body,
-          'attachmentUrls': attachments['attachmentUrls'] ?? const <String>[],
-          'attachmentMediumUrls':
-              attachments['attachmentMediumUrls'] ?? const <String>[],
-          'attachmentThumbnailUrls':
-              attachments['attachmentThumbnailUrls'] ?? const <String>[],
-        },
+        conversation: widget.conversation.toApiJson(),
+        sender: senderPayload(widget.user, profile),
+        body: body,
+        attachmentUrls: attachments['attachmentUrls'] ?? const <String>[],
+        attachmentMediumUrls:
+            attachments['attachmentMediumUrls'] ?? const <String>[],
+        attachmentThumbnailUrls:
+            attachments['attachmentThumbnailUrls'] ?? const <String>[],
       );
       controller.clear();
       setState(() => pickedImages.clear());

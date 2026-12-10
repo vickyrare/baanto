@@ -331,11 +331,38 @@ service cloud.firestore {
         || isConversationParticipant(resource.data);
       allow list: if hasConversationReadAccess(resource.data)
         || isConversationParticipant(resource.data);
-      allow create, update, delete: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.sellerId is string
+        && request.resource.data.listingId is string
+        && conversationId == request.resource.data.listingId + "__" + request.auth.uid
+        && get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data.sellerId == request.resource.data.sellerId
+        && request.resource.data.participantIds is list
+        && request.auth.uid in request.resource.data.participantIds
+        && request.resource.data.sellerId in request.resource.data.participantIds
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isConversationParticipant(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["lastMessageText", "lastMessageSenderId", "lastMessageAt", "updatedAt"])
+        && request.resource.data.lastMessageSenderId == request.auth.uid
+        && request.resource.data.lastMessageAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
 
       match /messages/{messageId} {
         allow read: if hasConversationReadAccess(get(/databases/$(database)/documents/conversations/$(conversationId)).data);
-        allow create, update, delete: if false;
+        allow create: if isSignedIn()
+          && existsAfter(/databases/$(database)/documents/conversations/$(conversationId))
+          && isConversationParticipant(getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data)
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderPhotoURL is string
+          && request.resource.data.body is string
+          && request.resource.data.attachmentUrls is list
+          && request.resource.data.attachmentMediumUrls is list
+          && request.resource.data.attachmentThumbnailUrls is list
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
       }
     }
 

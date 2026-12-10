@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api/ecommerce_api_client.dart';
 import '../auth/profile_helpers.dart';
 import '../models/mobile_models.dart';
+import '../messages/message_service.dart';
 import '../take/take_requests.dart';
 import '../widgets/common_widgets.dart';
 
@@ -151,19 +152,11 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
       setState(() => sendingMessage = true);
       try {
         final profile = await userProfileData(user);
-        await widget.api.post(
-          '/api/messages',
+        await sendConversationMessage(
           user: user,
-          body: {
-            'conversation': conversationPayloadForListing(
-              listing,
-              user,
-              profile,
-            ),
-            'sender': senderPayload(user, profile),
-            'body': message.trim(),
-            'attachmentUrls': <String>[],
-          },
+          conversation: conversationPayloadForListing(listing, user, profile),
+          sender: senderPayload(user, profile),
+          body: message.trim(),
         );
         if (context.mounted) showSnack(context, 'Message sent.');
       } catch (error) {
