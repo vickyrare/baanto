@@ -1,8 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
-import '../api/ecommerce_api_client.dart';
 import '../app_config.dart';
 import '../models/mobile_models.dart';
 import '../widgets/common_widgets.dart';
@@ -59,16 +59,11 @@ class _AuthScreenState extends State<AuthScreen> {
     if (user.displayName == null || user.displayName!.trim().isEmpty) {
       await user.updateDisplayName(name);
     }
-    await EcommerceApiClient().post(
-      '/api/mobile/profile',
-      user: user,
-      body: {
-        'action': 'sync_profile',
-        'displayName': name,
-        'email': user.email ?? emailController.text.trim(),
-        'photoURL': user.photoURL ?? '',
-      },
-    );
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+      'displayName': name,
+      'email': user.email ?? emailController.text.trim(),
+      'photoURL': user.photoURL ?? '',
+    }, SetOptions(merge: true));
   }
 
   Future<void> _submitEmailAuth() async {

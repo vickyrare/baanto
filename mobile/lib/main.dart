@@ -576,6 +576,33 @@ class _BuyerShellState extends State<BuyerShell> {
   bool currentUserSignedIn = false;
   bool currentUserIsSeller = false;
   final api = EcommerceApiClient();
+  StreamSubscription<User?>? authRedirectSubscription;
+  bool hasResolvedInitialAuthState = false;
+  bool wasSignedIn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    authRedirectSubscription = FirebaseAuth.instance.authStateChanges().listen((
+      user,
+    ) {
+      final isSignedIn = user != null;
+      if (hasResolvedInitialAuthState &&
+          isSignedIn &&
+          !wasSignedIn &&
+          mounted) {
+        setState(() => _tabIndex = 0);
+      }
+      wasSignedIn = isSignedIn;
+      hasResolvedInitialAuthState = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    authRedirectSubscription?.cancel();
+    super.dispose();
+  }
 
   int get giveTabIndex => 1;
   int get savedTabIndex => currentUserSignedIn ? 2 : -1;
