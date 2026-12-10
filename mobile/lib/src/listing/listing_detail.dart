@@ -114,19 +114,25 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   Future<void> _toggleSaved(BuildContext context, String savedDocId) async {
     await _requireUserAction(context, (user) async {
       final isSaved = savedDocId.isNotEmpty;
-      await widget.api.post(
-        '/api/saved',
-        user: user,
-        body: {
-          'action': isSaved ? 'unsave' : 'save',
+      if (isSaved) {
+        await FirebaseFirestore.instance
+            .collection('savedListings')
+            .doc(savedDocId)
+            .delete();
+      } else {
+        final savedRef = FirebaseFirestore.instance
+            .collection('savedListings')
+            .doc('${user.uid}_${listing.id}');
+        await savedRef.set({
+          'userId': user.uid,
           'listingId': listing.id,
-          if (isSaved) 'savedDocId': savedDocId,
-        },
-      );
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
       if (context.mounted) {
         showSnack(
           context,
-          isSaved ? 'Removed from watchlist.' : 'Saved to watchlist.',
+          isSaved ? 'Removed from saved items.' : 'Saved to your items.',
         );
       }
     });

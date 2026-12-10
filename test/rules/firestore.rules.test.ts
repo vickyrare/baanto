@@ -136,7 +136,7 @@ describe("firestore.rules", () => {
     );
   });
 
-  it("blocks direct client writes to server-owned buyer collections", async () => {
+  it("blocks direct client writes to server-owned cart and order collections", async () => {
     await seedDoc("users/buyer-1", activeUser());
 
     await assertFails(
@@ -147,17 +147,34 @@ describe("firestore.rules", () => {
     );
 
     await assertFails(
-      setDoc(doc(authedDb("buyer-1"), "savedListings/saved-1"), {
-        userId: "buyer-1",
-        listingId: "listing-1"
-      })
-    );
-
-    await assertFails(
       setDoc(doc(authedDb("buyer-1"), "orders/order-1"), {
         userId: "buyer-1"
       })
     );
+  });
+
+  it("allows members to save and remove only their own listings", async () => {
+    await seedDoc("users/buyer-1", activeUser());
+    const savedRef = doc(
+      authedDb("buyer-1"),
+      "savedListings/buyer-1_listing-1"
+    );
+
+    await assertSucceeds(
+      setDoc(savedRef, {
+        userId: "buyer-1",
+        listingId: "listing-1",
+        createdAt: serverTimestamp()
+      })
+    );
+    await assertFails(
+      setDoc(doc(authedDb("buyer-1"), "savedListings/not-owned"), {
+        userId: "another-user",
+        listingId: "listing-1",
+        createdAt: serverTimestamp()
+      })
+    );
+    await assertSucceeds(deleteDoc(savedRef));
   });
 
   it("requires each take request to atomically consume a protected weekly quota", async () => {
