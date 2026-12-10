@@ -69,8 +69,12 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == "restricted";
     }
 
+    function hasVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
     function canUseMarketplace() {
-      return isSignedIn() && !isCurrentUserSuspended();
+      return hasVerifiedEmail() && !isCurrentUserSuspended();
     }
 
     function canSell() {
@@ -211,7 +215,7 @@ service cloud.firestore {
         && request.resource.data.location.size() > 0
         && request.resource.data.locationLatitude is number
         && request.resource.data.locationLongitude is number;
-      allow update: if isSignedIn()
+      allow update: if canSell()
         && resource.data.sellerId == request.auth.uid
         && resource.data.status == "active"
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "givenAt"])
@@ -244,7 +248,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && isAvailableFreeListing(request.resource.data.listingId)
         && hasLinkedTakeQuota(request.auth.uid, requestId);
-      allow update: if isSignedIn()
+      allow update: if canSell()
         && resource.data.giverId == request.auth.uid
         && (
           (resource.data.status == "pending"
@@ -266,9 +270,9 @@ service cloud.firestore {
 
     match /takeLimits/{userId} {
       allow read: if isSellerOwner(userId) || isAdmin();
-      allow create: if isSellerOwner(userId) && isValidNewTakeLimit(userId);
-      allow update: if (isSellerOwner(userId) && isValidTakeLimitRequestUpdate(userId))
-        || (isSignedIn() && isValidCollectionCooldown(userId));
+      allow create: if canSell() && isSellerOwner(userId) && isValidNewTakeLimit(userId);
+      allow update: if (canSell() && isSellerOwner(userId) && isValidTakeLimitRequestUpdate(userId))
+        || (canSell() && isValidCollectionCooldown(userId));
       allow delete: if false;
     }
 
@@ -281,14 +285,14 @@ service cloud.firestore {
 
     match /savedListings/{savedId} {
       allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create: if isSignedIn()
+      allow create: if canUseMarketplace()
         && savedId == request.auth.uid + "_" + request.resource.data.listingId
         && request.resource.data.keys().hasOnly(["userId", "listingId", "createdAt"])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.listingId is string
         && request.resource.data.createdAt == request.time;
       allow update: if false;
-      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow delete: if canUseMarketplace() && resource.data.userId == request.auth.uid;
     }
 
     match /cartItems/{cartItemId} {
@@ -340,7 +344,7 @@ service cloud.firestore {
         || isConversationParticipant(resource.data);
       allow list: if hasConversationReadAccess(resource.data)
         || isConversationParticipant(resource.data);
-      allow create: if isSignedIn()
+      allow create: if canUseMarketplace()
         && request.resource.data.buyerId == request.auth.uid
         && request.resource.data.sellerId is string
         && request.resource.data.listingId is string
@@ -352,7 +356,8 @@ service cloud.firestore {
         && request.resource.data.sellerId in request.resource.data.participantIds
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
-      allow update: if isConversationParticipant(resource.data)
+      allow update: if canUseMarketplace()
+        && isConversationParticipant(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["lastMessageText", "lastMessageSenderId", "lastMessageAt", "updatedAt"])
         && request.resource.data.lastMessageSenderId == request.auth.uid
         && request.resource.data.lastMessageAt == request.time
@@ -361,7 +366,7 @@ service cloud.firestore {
 
       match /messages/{messageId} {
         allow read: if hasConversationReadAccess(get(/databases/$(database)/documents/conversations/$(conversationId)).data);
-        allow create: if isSignedIn()
+        allow create: if canUseMarketplace()
           && existsAfter(/databases/$(database)/documents/conversations/$(conversationId))
           && isConversationParticipant(getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data)
           && request.resource.data.senderId == request.auth.uid

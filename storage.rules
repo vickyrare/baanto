@@ -10,8 +10,13 @@ service firebase.storage {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function hasVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
     function isActiveMember(userId) {
       return isSellerOwner(userId)
+        && request.auth.token.email_verified == true
         && firestore.exists(/databases/(default)/documents/users/$(userId))
         && firestore.get(/databases/(default)/documents/users/$(userId)).data.accountStatus == "active";
     }
@@ -54,6 +59,7 @@ service firebase.storage {
     match /conversation-images/{conversationId}/{userId}/{fileName} {
       allow read: if canReadConversationImage(conversationId);
       allow create, update: if isSellerOwner(userId)
+        && hasVerifiedEmail()
         && canReadConversationImage(conversationId)
         && isImageUnder(5 * 1024 * 1024);
       allow delete: if isSellerOwner(userId) && canReadConversationImage(conversationId);

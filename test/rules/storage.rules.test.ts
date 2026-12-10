@@ -14,7 +14,15 @@ const bucketUrl = `gs://${projectId}.appspot.com`;
 let testEnv: RulesTestEnvironment;
 
 function authedStorage(uid: string) {
-  return testEnv.authenticatedContext(uid).storage(bucketUrl);
+  return testEnv
+    .authenticatedContext(uid, { email_verified: true })
+    .storage(bucketUrl);
+}
+
+function unverifiedStorage(uid: string) {
+  return testEnv
+    .authenticatedContext(uid, { email_verified: false })
+    .storage(bucketUrl);
 }
 
 function anonStorage() {
@@ -91,6 +99,16 @@ describe("storage.rules", () => {
 
     await assertFails(
       anonStorage()
+        .ref("listing-images/seller-1/game.png")
+        .putString("image", "raw", { contentType: "image/png" }),
+    );
+  });
+
+  it("blocks unverified accounts from uploading listing images", async () => {
+    await seedActiveMember("seller-1");
+
+    await assertFails(
+      unverifiedStorage("seller-1")
         .ref("listing-images/seller-1/game.png")
         .putString("image", "raw", { contentType: "image/png" }),
     );

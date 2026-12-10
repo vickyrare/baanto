@@ -25,7 +25,13 @@ const projectId = "ecommerce-rules-test";
 let testEnv: RulesTestEnvironment;
 
 function authedDb(uid: string) {
-  return testEnv.authenticatedContext(uid).firestore();
+  return testEnv.authenticatedContext(uid, { email_verified: true }).firestore();
+}
+
+function unverifiedDb(uid: string) {
+  return testEnv
+    .authenticatedContext(uid, { email_verified: false })
+    .firestore();
 }
 
 function anonDb() {
@@ -178,6 +184,18 @@ describe("firestore.rules", () => {
       })
     );
     await assertSucceeds(deleteDoc(savedRef));
+  });
+
+  it("requires verified email addresses for marketplace actions", async () => {
+    await seedDoc("users/user-1", activeUser());
+
+    await assertFails(
+      setDoc(doc(unverifiedDb("user-1"), "savedListings/user-1_listing-1"), {
+        userId: "user-1",
+        listingId: "listing-1",
+        createdAt: serverTimestamp()
+      })
+    );
   });
 
   it("requires each take request to atomically consume a protected weekly quota", async () => {

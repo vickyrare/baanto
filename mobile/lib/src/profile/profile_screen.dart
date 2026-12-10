@@ -162,6 +162,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _sendVerificationEmail(User user) async {
+    try {
+      await user.sendEmailVerification();
+      if (mounted) {
+        showSnack(context, 'Verification email sent. Check your inbox.');
+      }
+    } catch (error) {
+      if (mounted) showSnack(context, cleanError(error));
+    }
+  }
+
+  Future<void> _refreshVerification(User user) async {
+    try {
+      await user.reload();
+      if (!mounted) {
+        return;
+      }
+      setState(() {});
+      if (FirebaseAuth.instance.currentUser?.emailVerified ?? false) {
+        showSnack(context, 'Your email is verified. You can now use Baanto.');
+      } else {
+        showSnack(
+          context,
+          'Your email is not verified yet. Open the verification link, then try again.',
+        );
+      }
+    } catch (error) {
+      if (mounted) showSnack(context, cleanError(error));
+    }
+  }
+
   Future<void> _signOut() async {
     await unregisterCurrentNotificationToken();
     await GoogleSignIn.instance.signOut();
@@ -218,6 +249,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onUpdatePhoto: () => _updateProfileImage(user, photoUrl),
                 ),
                 const SizedBox(height: 12),
+                if (!user.emailVerified && email.isNotEmpty) ...[
+                  Card(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.mark_email_unread_outlined,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onErrorContainer,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Verify your email',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onErrorContainer,
+                                    ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Verify your email before you can give, request, save, or message about items.',
+                            style: TextStyle(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onErrorContainer,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton(
+                                onPressed: () => _sendVerificationEmail(user),
+                                child: const Text('Resend email'),
+                              ),
+                              FilledButton(
+                                onPressed: () => _refreshVerification(user),
+                                child: const Text("I've verified"),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),

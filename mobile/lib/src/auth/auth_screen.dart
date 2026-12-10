@@ -88,8 +88,13 @@ class _AuthScreenState extends State<AuthScreen> {
           user,
           displayName: creatingAccount ? nameController.text.trim() : null,
         );
+        if (creatingAccount && !user.emailVerified) {
+          await user.sendEmailVerification();
+        }
       }
-      if (mounted && creatingAccount) showSnack(context, 'Account created.');
+      if (mounted && creatingAccount) {
+        showSnack(context, 'Account created. Check your email to verify it.');
+      }
     } catch (error) {
       if (mounted) showSnack(context, cleanError(error));
     } finally {
