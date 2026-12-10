@@ -20,6 +20,7 @@ import 'src/cart/cart_screen.dart';
 import 'src/cart/cart_widgets.dart';
 import 'src/checkout/checkout_links.dart';
 import 'src/give/give_item_screen.dart';
+import 'src/give/giver_items_screen.dart';
 import 'src/messages/messages_screen.dart';
 import 'src/navigation/navigation_badges.dart';
 import 'src/notifications/notification_target.dart';
@@ -504,13 +505,10 @@ class _PushNotificationRegistrarState extends State<PushNotificationRegistrar> {
   Future<void> _sendToken(User user, String token) async {
     if (registeredUid == user.uid && registeredToken == token) return;
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
-        {
-          'notificationToken': token,
-          'notificationTokenUpdatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'notificationToken': token,
+        'notificationTokenUpdatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
       registeredUid = user.uid;
       registeredToken = token;
     } catch (error, stack) {
@@ -606,12 +604,12 @@ class _BuyerShellState extends State<BuyerShell> {
   }
 
   int get giveTabIndex => 1;
-  int get savedTabIndex => currentUserSignedIn ? 2 : -1;
+  int get savedTabIndex => currentUserSignedIn ? 3 : -1;
   int get cartTabIndex => -1;
   int get ordersTabIndex => -1;
   int get sellerTabIndex => -1;
-  int get messagesTabIndex => currentUserSignedIn ? 3 : -1;
-  int get profileTabIndex => currentUserSignedIn ? 4 : 2;
+  int get messagesTabIndex => currentUserSignedIn ? 4 : -1;
+  int get profileTabIndex => currentUserSignedIn ? 5 : 2;
 
   void openTabOrProfile(int index) =>
       setState(() => _tabIndex = index >= 0 ? index : profileTabIndex);
@@ -779,6 +777,7 @@ class _BuyerShellState extends State<BuyerShell> {
                 isSignedIn: user != null,
                 onContinue: () => openTabOrProfile(profileTabIndex),
               ),
+              if (user != null) const GiverItemsScreen(),
               if (user != null) SavedScreen(api: api),
               if (user != null) MessagesScreen(api: api),
               const ProfileScreen(),
@@ -793,6 +792,12 @@ class _BuyerShellState extends State<BuyerShell> {
                 selectedIcon: Icon(Icons.volunteer_activism),
                 label: 'Give',
               ),
+              if (user != null)
+                const NavigationDestination(
+                  icon: Icon(Icons.inventory_2_outlined),
+                  selectedIcon: Icon(Icons.inventory_2),
+                  label: 'Your items',
+                ),
               if (user != null)
                 const NavigationDestination(
                   icon: SavedNavigationIcon(),

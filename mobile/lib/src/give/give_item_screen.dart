@@ -11,7 +11,6 @@ import '../utils/mobile_image_variants.dart';
 import '../widgets/address_autocomplete_field.dart';
 import '../widgets/category_icon_selector.dart';
 import '../widgets/common_widgets.dart';
-import 'giver_items_screen.dart';
 
 class GiveItemScreen extends StatelessWidget {
   const GiveItemScreen({
@@ -102,16 +101,6 @@ class GiveItemScreen extends StatelessWidget {
             isSignedIn ? 'Post a free item' : 'Sign in to post a free item',
           ),
         ),
-        if (isSignedIn) ...[
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const GiverItemsScreen()),
-            ),
-            icon: const Icon(Icons.inventory_2_outlined),
-            label: const Text('Your items'),
-          ),
-        ],
         const SizedBox(height: 12),
         Text(
           'Baanto never allows sales, deposits, or delivery charges. If someone asks for money, report them.',
