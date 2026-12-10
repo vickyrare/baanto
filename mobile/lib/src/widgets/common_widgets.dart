@@ -387,6 +387,26 @@ void showSnack(BuildContext context, String message) {
 }
 
 String cleanError(Object error) {
+  if (error is FirebaseAuthException) {
+    switch (error.code) {
+      case 'email-already-in-use':
+        return 'An account already exists for this email. Sign in instead, or use Forgot password to set a password.';
+      case 'operation-not-allowed':
+        return 'Email and password sign-in is not enabled yet. Enable it in Firebase Authentication.';
+      case 'invalid-email':
+        return 'Enter a valid email address.';
+      case 'weak-password':
+        return 'Choose a password with at least 6 characters.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Incorrect email or password. Try again or use Forgot password.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait a little and try again.';
+      case 'network-request-failed':
+        return 'Network unavailable. Check your connection and try again.';
+    }
+  }
   final text = error.toString().replaceFirst('Exception: ', '').trim();
   if (text.contains('firebase_auth/')) {
     return 'Authentication failed. Check your email and password.';
