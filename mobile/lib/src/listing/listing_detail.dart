@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../api/ecommerce_api_client.dart';
-import '../app_config.dart';
 import '../auth/profile_helpers.dart';
 import '../models/mobile_models.dart';
 import '../take/take_requests.dart';
@@ -237,16 +236,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: [
-                        _DetailTag(label: listing.condition),
-                        _DetailTag(
-                          label: listing.hasFreePostage
-                              ? 'Free postage'
-                              : '${money(listing.postageCost)} postage',
-                          foregroundColor: const Color(0xFF115E59),
-                          backgroundColor: const Color(0xFFCCFBF1),
-                        ),
-                      ],
+                      children: [_DetailTag(label: listing.condition)],
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -265,7 +255,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      money(selection.price),
+                      'Free',
                       style: Theme.of(context).textTheme.headlineMedium
                           ?.copyWith(fontWeight: FontWeight.w900),
                     ),
@@ -399,22 +389,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 }
 
 class _DetailTag extends StatelessWidget {
-  const _DetailTag({
-    required this.label,
-    this.foregroundColor,
-    this.backgroundColor,
-  });
+  const _DetailTag({required this.label});
 
   final String label;
-  final Color? foregroundColor;
-  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: backgroundColor ?? scheme.surfaceContainerHighest,
+        color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Padding(
@@ -422,7 +406,7 @@ class _DetailTag extends StatelessWidget {
         child: Text(
           label,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: foregroundColor ?? scheme.onSurfaceVariant,
+            color: scheme.onSurfaceVariant,
             fontWeight: FontWeight.w800,
           ),
         ),
