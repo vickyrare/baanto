@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../take/take_requests.dart';
 import '../utils/mobile_image_variants.dart';
+import '../widgets/address_autocomplete_field.dart';
 import '../widgets/category_icon_selector.dart';
 import '../widgets/common_widgets.dart';
 import 'giver_items_screen.dart';
@@ -140,15 +141,18 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
   final formKey = GlobalKey<FormState>();
   final title = TextEditingController();
   final description = TextEditingController();
+  final location = TextEditingController();
   String category = 'Clothes';
   String condition = 'Good';
   final photos = <_PostPhoto>[];
+  AddressLocation? selectedLocation;
   bool saving = false;
 
   @override
   void dispose() {
     title.dispose();
     description.dispose();
+    location.dispose();
     super.dispose();
   }
 
@@ -236,6 +240,12 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
       showSnack(context, 'Add at least one photo before posting.');
       return;
     }
+    if (selectedLocation == null ||
+        location.text.trim().isEmpty ||
+        location.text.trim() != selectedLocation!.address) {
+      showSnack(context, 'Search and select a collection area.');
+      return;
+    }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     setState(() => saving = true);
@@ -266,7 +276,9 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
         'sellerId': user.uid,
         'sellerName': name,
         'sellerHandle': '',
-        'location': (data['location'] as String?) ?? '',
+        'location': location.text.trim(),
+        'locationLatitude': selectedLocation!.latitude,
+        'locationLongitude': selectedLocation!.longitude,
         'shipping': 'Collection arranged privately',
         'postageCost': 0,
         'status': 'active',
@@ -379,6 +391,18 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
               }).toList(),
             ),
           ],
+          const SizedBox(height: 14),
+          Text(
+            'Collection area',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          AddressAutocompleteField(
+            controller: location,
+            onSelected: (value) => setState(() => selectedLocation = value),
+          ),
           const SizedBox(height: 14),
           Text(
             'Category',

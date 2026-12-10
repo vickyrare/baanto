@@ -218,7 +218,11 @@ service cloud.firestore {
         && request.resource.data.primaryImageUrl.size() > 0
         && request.resource.data.imageUrls is list
         && request.resource.data.imageUrls.size() > 0
-        && request.resource.data.imageUrls[0] == request.resource.data.primaryImageUrl;
+        && request.resource.data.imageUrls[0] == request.resource.data.primaryImageUrl
+        && request.resource.data.location is string
+        && request.resource.data.location.size() > 0
+        && request.resource.data.locationLatitude is number
+        && request.resource.data.locationLongitude is number;
       allow update: if isSignedIn()
         && resource.data.sellerId == request.auth.uid
         && resource.data.status == "active"

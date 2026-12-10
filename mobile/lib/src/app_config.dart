@@ -25,6 +25,11 @@ class AppConfig {
     defaultValue: '',
   );
 
+  static const mapboxAccessToken = String.fromEnvironment(
+    'MAPBOX_ACCESS_TOKEN',
+    defaultValue: '',
+  );
+
   static const privacyPolicyUrl = String.fromEnvironment(
     'PRIVACY_POLICY_URL',
     defaultValue: 'https://baanto.pk/privacy',
