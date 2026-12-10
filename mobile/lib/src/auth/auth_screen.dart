@@ -97,6 +97,24 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _sendPasswordReset() async {
+    final email = emailController.text.trim();
+    final error = _emailError(email);
+    if (error != null) {
+      showSnack(context, error);
+      return;
+    }
+    setState(() => loading = true);
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (mounted) showSnack(context, 'Password reset email sent.');
+    } catch (error) {
+      if (mounted) showSnack(context, cleanError(error));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
   Future<void> _signInWithGoogle() async {
     setState(() => loading = true);
     try {
@@ -291,6 +309,14 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                     label: Text(loading ? 'Please wait...' : actionLabel),
                   ),
+                  if (!creatingAccount)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: loading ? null : _sendPasswordReset,
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: loading ? null : _toggleAuthMode,

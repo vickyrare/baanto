@@ -148,6 +148,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _sendPasswordReset(User user) async {
+    final email = user.email?.trim() ?? '';
+    if (email.isEmpty) {
+      showSnack(context, 'This account does not have an email address.');
+      return;
+    }
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (mounted) showSnack(context, 'Password reset email sent.');
+    } catch (error) {
+      if (mounted) showSnack(context, cleanError(error));
+    }
+  }
+
   Future<void> _signOut() async {
     await unregisterCurrentNotificationToken();
     await GoogleSignIn.instance.signOut();
@@ -187,6 +201,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             final accountStatus = stringValue(
               profile['accountStatus'],
               'active',
+            );
+            final canResetPassword = user.providerData.any(
+              (provider) => provider.providerId == 'password',
             );
 
             return ListView(
@@ -256,6 +273,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                 ),
+                if (canResetPassword) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _sendPasswordReset(user),
+                    icon: const Icon(Icons.lock_reset_outlined),
+                    label: const Text('Change password'),
+                  ),
+                ],
                 OutlinedButton.icon(
                   onPressed: _openPrivacyPolicy,
                   icon: const Icon(Icons.privacy_tip_outlined),
