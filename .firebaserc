@@ -1,0 +1,13 @@
+{
+  "projects": {},
+  "targets": {
+    "baanto-94acc": {
+      "storage": {
+        "baanto-default": [
+          "baanto-94acc.firebasestorage.app"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
