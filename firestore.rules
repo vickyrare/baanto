@@ -240,7 +240,9 @@ service cloud.firestore {
             && request.resource.data.locationLongitude is number
             && request.resource.data.updatedAt == request.time)
         );
-      allow delete: if false;
+      allow delete: if canUseMarketplace()
+        && resource.data.sellerId == request.auth.uid
+        && (resource.data.status == "active" || resource.data.status == "given");
     }
 
     match /takeRequests/{requestId} {

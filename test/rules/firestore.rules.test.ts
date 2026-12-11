@@ -538,10 +538,16 @@ describe("firestore.rules", () => {
     await assertFails(getDoc(doc(authedDb("other-user"), "returnRequests/return-1")));
   });
 
-  it("blocks direct deletes for listings", async () => {
+  it("allows owners to delete active or given listings", async () => {
     await seedDoc("users/seller-1", activeUser());
-    await seedDoc("listings/listing-1", listingData());
+    await seedDoc("listings/active-listing", listingData({ sellerId: "seller-1" }));
+    await seedDoc("listings/given-listing", listingData({
+      sellerId: "seller-1",
+      status: "given"
+    }));
 
-    await assertFails(deleteDoc(doc(authedDb("seller-1"), "listings/listing-1")));
+    await assertSucceeds(deleteDoc(doc(authedDb("seller-1"), "listings/active-listing")));
+    await assertSucceeds(deleteDoc(doc(authedDb("seller-1"), "listings/given-listing")));
+    await assertFails(deleteDoc(doc(authedDb("other-user"), "listings/given-listing")));
   });
 });
