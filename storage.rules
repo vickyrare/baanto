@@ -18,7 +18,10 @@ service firebase.storage {
       return isSellerOwner(userId)
         && request.auth.token.email_verified == true
         && firestore.exists(/databases/(default)/documents/users/$(userId))
-        && firestore.get(/databases/(default)/documents/users/$(userId)).data.accountStatus == "active";
+        && (
+          !("accountStatus" in firestore.get(/databases/(default)/documents/users/$(userId)).data)
+          || firestore.get(/databases/(default)/documents/users/$(userId)).data.accountStatus == "active"
+        );
     }
 
     function isAdmin() {

@@ -104,6 +104,16 @@ describe("storage.rules", () => {
     );
   });
 
+  it("allows verified members without an explicit account status to upload", async () => {
+    await seedFirestoreDoc("users/seller-1", {});
+
+    await assertSucceeds(
+      authedStorage("seller-1")
+        .ref("listing-images/seller-1/game.png")
+        .putString("image", "raw", { contentType: "image/png" }),
+    );
+  });
+
   it("blocks unverified accounts from uploading listing images", async () => {
     await seedActiveMember("seller-1");
 
