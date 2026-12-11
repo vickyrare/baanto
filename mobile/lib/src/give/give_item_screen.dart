@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../take/take_requests.dart';
+import '../models/mobile_models.dart';
 import '../utils/mobile_image_variants.dart';
 import '../widgets/address_autocomplete_field.dart';
 import '../widgets/category_icon_selector.dart';
@@ -488,6 +489,186 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
           FilledButton(
             onPressed: saving ? null : _post,
             child: Text(saving ? 'Posting...' : 'Post for free'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class EditFreeItemScreen extends StatefulWidget {
+  const EditFreeItemScreen({
+    required this.listing,
+    required this.data,
+    super.key,
+  });
+
+  final Listing listing;
+  final Map<String, dynamic> data;
+
+  @override
+  State<EditFreeItemScreen> createState() => _EditFreeItemScreenState();
+}
+
+class _EditFreeItemScreenState extends State<EditFreeItemScreen> {
+  final formKey = GlobalKey<FormState>();
+  late final TextEditingController title;
+  late final TextEditingController description;
+  late final TextEditingController location;
+  late String category;
+  late String condition;
+  AddressLocation? selectedLocation;
+  var saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    title = TextEditingController(text: widget.listing.title);
+    description = TextEditingController(text: widget.listing.description);
+    location = TextEditingController(text: widget.listing.location);
+    category =
+        baantoGivingCategories.any(
+          (item) => item.name == widget.listing.category,
+        )
+        ? widget.listing.category
+        : 'Clothes';
+    condition =
+        const [
+          'New',
+          'Like New',
+          'Good',
+          'Used',
+        ].contains(widget.listing.condition)
+        ? widget.listing.condition
+        : 'Good';
+    final latitude = (widget.data['locationLatitude'] as num?)?.toDouble();
+    final longitude = (widget.data['locationLongitude'] as num?)?.toDouble();
+    if (latitude != null && longitude != null && location.text.isNotEmpty) {
+      selectedLocation = AddressLocation(
+        address: location.text,
+        latitude: latitude,
+        longitude: longitude,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    title.dispose();
+    description.dispose();
+    location.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!formKey.currentState!.validate()) return;
+    if (selectedLocation == null ||
+        location.text.trim() != selectedLocation!.address) {
+      showSnack(context, 'Search and select a collection area.');
+      return;
+    }
+    setState(() => saving = true);
+    try {
+      await FirebaseFirestore.instance
+          .collection('listings')
+          .doc(widget.listing.id)
+          .update({
+            'title': title.text.trim(),
+            'description': description.text.trim(),
+            'category': category,
+            'condition': condition,
+            'location': selectedLocation!.address,
+            'locationLatitude': selectedLocation!.latitude,
+            'locationLongitude': selectedLocation!.longitude,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+      if (mounted) {
+        showSnack(context, 'Item updated.');
+        Navigator.of(context).pop();
+      }
+    } catch (error) {
+      if (mounted) showSnack(context, cleanError(error));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Edit item')),
+    body: Form(
+      key: formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          ListingImage(url: widget.listing.primaryImageUrl, height: 220),
+          const SizedBox(height: 10),
+          Text(
+            'Photos cannot be changed after posting.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 18),
+          TextFormField(
+            controller: title,
+            decoration: const InputDecoration(
+              labelText: 'What are you giving?',
+            ),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Enter an item title'
+                : null,
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: description,
+            minLines: 3,
+            maxLines: 5,
+            decoration: const InputDecoration(labelText: 'Description'),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Describe the item'
+                : null,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Collection area',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          AddressAutocompleteField(
+            controller: location,
+            onSelected: (value) => setState(() => selectedLocation = value),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Category',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          CategoryIconSelector(
+            categories: baantoGivingCategories,
+            selectedCategory: category,
+            onSelected: (value) => setState(() => category = value),
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            value: condition,
+            decoration: const InputDecoration(labelText: 'Condition'),
+            items: const ['New', 'Like New', 'Good', 'Used']
+                .map(
+                  (value) => DropdownMenuItem(value: value, child: Text(value)),
+                )
+                .toList(),
+            onChanged: saving
+                ? null
+                : (value) => setState(() => condition = value ?? condition),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: saving ? null : _save,
+            child: Text(saving ? 'Saving...' : 'Save changes'),
           ),
         ],
       ),

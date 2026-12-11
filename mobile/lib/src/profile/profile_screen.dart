@@ -162,6 +162,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _changePassword(User user) async {
+    final email = user.email?.trim() ?? '';
+    if (email.isEmpty) {
+      showSnack(context, 'This account does not have an email address.');
+      return;
+    }
+    final input = await showDialog<PasswordChangeInput>(
+      context: context,
+      builder: (_) => const PasswordChangeDialog(),
+    );
+    if (input == null) return;
+    try {
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: input.currentPassword,
+      );
+      await user.reauthenticateWithCredential(credential);
+      await user.updatePassword(input.newPassword);
+      if (mounted) showSnack(context, 'Password changed.');
+    } catch (error) {
+      if (mounted) showSnack(context, cleanError(error));
+    }
+  }
+
   Future<void> _sendVerificationEmail(User user) async {
     try {
       await user.sendEmailVerification();
@@ -370,9 +394,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (canResetPassword) ...[
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
-                    onPressed: () => _sendPasswordReset(user),
-                    icon: const Icon(Icons.lock_reset_outlined),
+                    onPressed: () => _changePassword(user),
+                    icon: const Icon(Icons.password_outlined),
                     label: const Text('Change password'),
+                  ),
+                  TextButton(
+                    onPressed: () => _sendPasswordReset(user),
+                    child: const Text('Forgot your current password?'),
                   ),
                 ],
                 OutlinedButton.icon(
@@ -405,6 +433,97 @@ class ProfileEditInput {
   final String displayName;
   final String handle;
   final String location;
+}
+
+class PasswordChangeInput {
+  const PasswordChangeInput({
+    required this.currentPassword,
+    required this.newPassword,
+  });
+
+  final String currentPassword;
+  final String newPassword;
+}
+
+class PasswordChangeDialog extends StatefulWidget {
+  const PasswordChangeDialog({super.key});
+
+  @override
+  State<PasswordChangeDialog> createState() => _PasswordChangeDialogState();
+}
+
+class _PasswordChangeDialogState extends State<PasswordChangeDialog> {
+  final formKey = GlobalKey<FormState>();
+  final currentPassword = TextEditingController();
+  final newPassword = TextEditingController();
+  final confirmPassword = TextEditingController();
+
+  @override
+  void dispose() {
+    currentPassword.dispose();
+    newPassword.dispose();
+    confirmPassword.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!formKey.currentState!.validate()) return;
+    Navigator.of(context).pop(
+      PasswordChangeInput(
+        currentPassword: currentPassword.text,
+        newPassword: newPassword.text,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Change password'),
+    content: Form(
+      key: formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            controller: currentPassword,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            decoration: const InputDecoration(labelText: 'Current password'),
+            validator: (value) =>
+                (value ?? '').isEmpty ? 'Enter your current password' : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: newPassword,
+            obscureText: true,
+            autofillHints: const [AutofillHints.newPassword],
+            decoration: const InputDecoration(labelText: 'New password'),
+            validator: (value) =>
+                (value ?? '').length < 6 ? 'Use at least 6 characters' : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: confirmPassword,
+            obscureText: true,
+            autofillHints: const [AutofillHints.newPassword],
+            decoration: const InputDecoration(
+              labelText: 'Confirm new password',
+            ),
+            validator: (value) =>
+                value != newPassword.text ? 'Passwords do not match' : null,
+            onFieldSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(onPressed: _submit, child: const Text('Change password')),
+    ],
+  );
 }
 
 class ProfileEditorDialog extends StatefulWidget {

@@ -403,6 +403,8 @@ String cleanError(Object error) {
         return 'Incorrect email or password. Try again or use Forgot password.';
       case 'too-many-requests':
         return 'Too many attempts. Please wait a little and try again.';
+      case 'requires-recent-login':
+        return 'Sign in again, then try changing your password.';
       case 'network-request-failed':
         return 'Network unavailable. Check your connection and try again.';
     }

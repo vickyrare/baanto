@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'give_item_screen.dart';
 import '../models/mobile_models.dart';
 import '../widgets/common_widgets.dart';
 
@@ -31,12 +32,14 @@ class GiverItemsScreen extends StatelessWidget {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final items = snapshot.data!.docs.map(Listing.fromDoc).toList()
+          final items = snapshot.data!.docs.toList()
             ..sort((left, right) => right.id.compareTo(left.id));
           final available = items
-              .where((item) => item.status == 'active')
+              .where((item) => Listing.fromDoc(item).status == 'active')
               .toList();
-          final given = items.where((item) => item.status == 'given').toList();
+          final given = items
+              .where((item) => Listing.fromDoc(item).status == 'given')
+              .toList();
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -71,7 +74,7 @@ class _GiverItemSection extends StatelessWidget {
 
   final String title;
   final String emptyMessage;
-  final List<Listing> items;
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> items;
   final bool given;
 
   @override
@@ -89,8 +92,9 @@ class _GiverItemSection extends StatelessWidget {
         if (items.isEmpty)
           Text(emptyMessage)
         else
-          ...items.map(
-            (item) => Card(
+          ...items.map((document) {
+            final item = Listing.fromDoc(document);
+            return Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.all(10),
                 leading: ListingImage(
@@ -100,13 +104,25 @@ class _GiverItemSection extends StatelessWidget {
                 ),
                 title: Text(item.title),
                 subtitle: Text('${item.category} · ${item.condition}'),
-                trailing: Icon(
-                  given ? Icons.volunteer_activism : Icons.inventory_2_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+                trailing: given
+                    ? Icon(
+                        Icons.volunteer_activism,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : const Icon(Icons.edit_outlined),
+                onTap: given
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => EditFreeItemScreen(
+                            listing: item,
+                            data: document.data(),
+                          ),
+                        ),
+                      ),
               ),
-            ),
-          ),
+            );
+          }),
       ],
     );
   }

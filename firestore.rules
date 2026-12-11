@@ -218,9 +218,28 @@ service cloud.firestore {
       allow update: if canSell()
         && resource.data.sellerId == request.auth.uid
         && resource.data.status == "active"
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "givenAt"])
-        && request.resource.data.status == "given"
-        && request.resource.data.givenAt == request.time;
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "givenAt"])
+            && request.resource.data.status == "given"
+            && request.resource.data.givenAt == request.time)
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "title", "description", "category", "condition", "location",
+              "locationLatitude", "locationLongitude", "updatedAt"
+            ])
+            && request.resource.data.status == "active"
+            && request.resource.data.price == 0
+            && request.resource.data.title is string
+            && request.resource.data.title.size() > 0
+            && request.resource.data.description is string
+            && request.resource.data.description.size() > 0
+            && request.resource.data.category is string
+            && request.resource.data.condition is string
+            && request.resource.data.location is string
+            && request.resource.data.location.size() > 0
+            && request.resource.data.locationLatitude is number
+            && request.resource.data.locationLongitude is number
+            && request.resource.data.updatedAt == request.time)
+        );
       allow delete: if false;
     }
 

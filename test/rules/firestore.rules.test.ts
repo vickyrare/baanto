@@ -403,6 +403,32 @@ describe("firestore.rules", () => {
     );
   });
 
+  it("allows a giver to edit an active free listing", async () => {
+    await seedDoc("users/seller-1", activeUser());
+    await seedDoc(
+      "listings/free-listing",
+      listingData({
+        sellerId: "seller-1",
+        price: 0,
+        primaryImageUrl: "https://storage.example/free-item.jpg",
+        imageUrls: ["https://storage.example/free-item.jpg"],
+      }),
+    );
+
+    await assertSucceeds(
+      updateDoc(doc(authedDb("seller-1"), "listings/free-listing"), {
+        title: "Updated item title",
+        description: "Updated item description.",
+        category: "Books",
+        condition: "Used",
+        location: "Karachi, Sindh, Pakistan",
+        locationLatitude: 24.8607,
+        locationLongitude: 67.0011,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
   it("blocks direct listing creates with variants", async () => {
     await seedDoc("users/seller-1", activeUser());
 
