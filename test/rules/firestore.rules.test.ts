@@ -254,6 +254,35 @@ describe("firestore.rules", () => {
     );
   });
 
+  it("limits existing take request reads to its participants", async () => {
+    await seedDoc("takeRequests/listing-1_taker-1", {
+      listingId: "listing-1", requesterId: "taker-1", giverId: "giver-1",
+      status: "accepted"
+    });
+    await assertSucceeds(getDoc(doc(authedDb("taker-1"), "takeRequests/listing-1_taker-1")));
+    await assertSucceeds(getDoc(doc(authedDb("giver-1"), "takeRequests/listing-1_taker-1")));
+    await assertFails(getDoc(doc(authedDb("stranger-1"), "takeRequests/listing-1_taker-1")));
+  });
+
+  it("rejects extra readers on a newly created conversation", async () => {
+    await seedDoc("users/taker-1", activeUser());
+    await seedDoc("listings/listing-1", listingData({ sellerId: "giver-1" }));
+    await seedDoc("takeRequests/listing-1_taker-1", {
+      listingId: "listing-1", requesterId: "taker-1", giverId: "giver-1",
+      status: "accepted"
+    });
+    const conversation = {
+      buyerId: "taker-1", sellerId: "giver-1", listingId: "listing-1",
+      participantIds: ["taker-1", "giver-1", "stranger-1"],
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+    };
+    const ref = doc(authedDb("taker-1"), "conversations/listing-1__taker-1");
+    await assertFails(setDoc(ref, conversation));
+    await assertSucceeds(setDoc(ref, {
+      ...conversation, participantIds: ["taker-1", "giver-1"]
+    }));
+  });
+
   it("blocks direct client writes to conversations and messages", async () => {
     await seedDoc("users/buyer-1", activeUser());
     await seedDoc("users/seller-1", activeUser());

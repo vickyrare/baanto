@@ -172,7 +172,12 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
     setState(() => photos.addAll(selected));
   }
 
-  Future<List<List<String>>> _uploadPhotos(User user, String listingId) async {
+  Future<List<List<String>>> _uploadPhotos(
+    User user,
+    String listingId,
+    List<Reference> uploadedRefs,
+    List<UploadTask> uploadTasks,
+  ) async {
     final full = <String>[];
     final medium = <String>[];
     final thumbnail = <String>[];
@@ -202,7 +207,8 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
       final thumbnailRef = FirebaseStorage.instance.ref(
         '$basePath-thumbnail.png',
       );
-      await Future.wait([
+      uploadedRefs.addAll([largeRef, mediumRef, thumbnailRef]);
+      final tasks = [
         largeRef.putData(
           large.bytes,
           SettableMetadata(contentType: large.contentType),
@@ -215,7 +221,9 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
           thumbnailVariant.bytes,
           SettableMetadata(contentType: thumbnailVariant.contentType),
         ),
-      ]);
+      ];
+      uploadTasks.addAll(tasks);
+      await Future.wait(tasks);
       full.add(await largeRef.getDownloadURL());
       medium.add(await mediumRef.getDownloadURL());
       thumbnail.add(await thumbnailRef.getDownloadURL());
@@ -249,6 +257,8 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
       return;
     }
     setState(() => saving = true);
+    final uploadedRefs = <Reference>[];
+    final uploadTasks = <UploadTask>[];
     try {
       final profile = await FirebaseFirestore.instance
           .collection('users')
@@ -265,6 +275,8 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
       final uploaded = await _uploadPhotos(
         refreshedUser,
         listingRef.id,
+        uploadedRefs,
+        uploadTasks,
       ).timeout(const Duration(minutes: 1));
       final imageUrls = uploaded[0];
       final mediumImageUrls = uploaded[1];
@@ -300,6 +312,24 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
       if (mounted) Navigator.of(context).pop();
     } catch (error, stackTrace) {
       debugPrint('Could not post free item: $error\n$stackTrace');
+      await Future.wait(
+        uploadTasks.map((task) async {
+          try {
+            await task.cancel().timeout(const Duration(seconds: 5));
+          } catch (_) {
+            // A completed transfer cannot be cancelled.
+          }
+        }),
+      );
+      await Future.wait(
+        uploadedRefs.map((ref) async {
+          try {
+            await ref.delete().timeout(const Duration(seconds: 5));
+          } catch (_) {
+            // The file may not exist, or cleanup may be denied.
+          }
+        }),
+      );
       if (mounted) showSnack(context, cleanError(error));
     } finally {
       if (mounted) setState(() => saving = false);

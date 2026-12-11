@@ -228,7 +228,11 @@ service cloud.firestore {
       // A requester transaction reads its deterministic request document before
       // creating it. `get` must be allowed even when that document does not yet
       // exist; list access remains restricted to participants.
-      allow get: if isSignedIn();
+      allow get: if isSignedIn()
+        && (!exists(/databases/$(database)/documents/takeRequests/$(requestId))
+          || resource.data.requesterId == request.auth.uid
+          || resource.data.giverId == request.auth.uid
+          || isAdmin());
       allow list: if isSignedIn()
         && (resource.data.requesterId == request.auth.uid
           || resource.data.giverId == request.auth.uid
@@ -352,6 +356,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data.sellerId == request.resource.data.sellerId
         && hasAcceptedTakeRequest(request.resource.data.listingId, request.auth.uid)
         && request.resource.data.participantIds is list
+        && request.resource.data.participantIds.size() == 2
+        && request.resource.data.buyerId != request.resource.data.sellerId
         && request.auth.uid in request.resource.data.participantIds
         && request.resource.data.sellerId in request.resource.data.participantIds
         && request.resource.data.createdAt == request.time
