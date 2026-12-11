@@ -176,11 +176,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _refreshVerification(User user) async {
     try {
       await user.reload();
+      final refreshedUser = FirebaseAuth.instance.currentUser;
+      if (refreshedUser?.emailVerified ?? false) {
+        await refreshedUser!.getIdToken(true);
+      }
       if (!mounted) {
         return;
       }
       setState(() {});
-      if (FirebaseAuth.instance.currentUser?.emailVerified ?? false) {
+      if (refreshedUser?.emailVerified ?? false) {
         showSnack(context, 'Your email is verified. You can now use Baanto.');
       } else {
         showSnack(

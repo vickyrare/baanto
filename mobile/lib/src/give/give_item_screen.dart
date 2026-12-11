@@ -256,6 +256,9 @@ class _FreeItemPostScreenState extends State<FreeItemPostScreen> {
       }
       return;
     }
+    // Storage Rules evaluate the Firebase ID token, which can still carry the
+    // pre-verification email_verified claim after reload().
+    await refreshedUser.getIdToken(true);
     setState(() => saving = true);
     final uploadedRefs = <Reference>[];
     final uploadTasks = <UploadTask>[];
