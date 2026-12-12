@@ -654,6 +654,7 @@ class _EditFreeItemScreenState extends State<EditFreeItemScreen> {
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
+            // ignore: deprecated_member_use
             value: condition,
             decoration: const InputDecoration(labelText: 'Condition'),
             items: const ['New', 'Like New', 'Good', 'Used']
